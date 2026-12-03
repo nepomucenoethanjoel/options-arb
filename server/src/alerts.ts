@@ -292,6 +292,11 @@ export interface MakerQuoteHit {
   /** How far the maker quote is off its own venue's model in our favour
    *  (bid / model when we sell, model / ask when we buy). */
   theoMultiple: number | null;
+  /** Best route on the same contract with no headline-blocking flag (both legs executable),
+   *  and how many times its net per contract the maker route pays; null multiple = no
+   *  profitable clean route (the maker is the only way to the money). */
+  cleanRoute: { buyVenue: Venue; sellVenue: Venue; netPerContractUsdc: number } | null;
+  cleanMultiple: number | null;
   hedgeVenue: Venue;
   hedgePrice: number;
   hedgeSize: number | null;
@@ -322,13 +327,17 @@ function hedgeBookClean(q: OptionQuote | null, cfg: Pick<AppConfig, 'minBookSize
  * flags when the hedge leg's own book is clean), both legs user-executable, and
  * whose net after fees and capital clears MAKER_ALERT_MIN_NET_USDC per
  * contract and MAKER_ALERT_MIN_TOTAL_USDC at the clip. MAKER_ALERT_MIN_THEO_MULTIPLE
- * > 0 also requires the maker quote that far off its venue's own model price.
+ * > 0 also requires the maker quote that far off its venue's own model price;
+ * MAKER_ALERT_MIN_CLEAN_MULTIPLE > 0 requires the maker route to pay that many times the
+ * best clean route on the same contract (a fair maker quote beside a cheap Olive leg pays
+ * about what OKX would — that edge is the opportunity lane's, not a maker mispricing).
  * Best total first.
  */
 export function findMakerQuoteHits(
   signals: Signal[],
   rows: ReadonlyMap<string, MatchRow>,
-  cfg: Pick<AppConfig, 'makerAlertMinNetUsdc' | 'makerAlertMinTotalUsdc' | 'makerAlertMinTheoMultiple' | 'minBookSize' | 'maxRelBookWidth'>,
+  cfg: Pick<AppConfig, 'makerAlertMinNetUsdc' | 'makerAlertMinTotalUsdc' | 'makerAlertMinTheoMultiple' | 'minBookSize' | 'maxRelBookWidth'> &
+    Partial<Pick<AppConfig, 'makerAlertMinCleanMultiple'>>,
   now: number,
 ): MakerQuoteHit[] {
   const hits: MakerQuoteHit[] = [];
@@ -342,6 +351,12 @@ export function findMakerQuoteHits(
         net: a.netAfterCapitalUsdc, size: a.maxExecutableSize, total: a.honestTotalNetUsdc, flags: a.flags,
       })),
     ];
+    let clean: { buyVenue: Venue; sellVenue: Venue; netPerContractUsdc: number } | null = null;
+    for (const c of candidates) {
+      if (!c.buyVenue || !c.sellVenue || c.net == null || !isTwoLegExecutable({ buyVenue: c.buyVenue, sellVenue: c.sellVenue, flags: c.flags })) continue;
+      if (c.flags.some((f) => HEADLINE_BLOCKING_FLAGS.has(f))) continue;
+      if (clean == null || c.net > clean.netPerContractUsdc) clean = { buyVenue: c.buyVenue, sellVenue: c.sellVenue, netPerContractUsdc: c.net };
+    }
     for (const c of candidates) {
       if (!c.buyVenue || !c.sellVenue || !isTwoLegExecutable({ buyVenue: c.buyVenue, sellVenue: c.sellVenue, flags: c.flags })) continue;
       if (!c.flags.includes(MAKER_FLAG)) continue;
@@ -360,6 +375,9 @@ export function findMakerQuoteHits(
       const theo = makerQuote.theoreticalPrice ?? null;
       const theoMultiple = theo != null && theo > 0 && makerPrice > 0 ? (makerIsSell ? makerPrice / theo : theo / makerPrice) : null;
       if (cfg.makerAlertMinTheoMultiple > 0 && (theoMultiple == null || theoMultiple < cfg.makerAlertMinTheoMultiple)) continue;
+      const cleanMultiple = clean != null && clean.netPerContractUsdc > 0 ? c.net / clean.netPerContractUsdc : null;
+      const minClean = cfg.makerAlertMinCleanMultiple ?? 0;
+      if (minClean > 0 && cleanMultiple != null && cleanMultiple < minClean) continue;
       const makerVenue = makerIsSell ? c.sellVenue : c.buyVenue;
       const spot = makerQuote.indexPrice ?? null;
       const margin =
@@ -378,6 +396,8 @@ export function findMakerQuoteHits(
         makerSize: makerIsSell ? makerQuote.bidSize : makerQuote.askSize,
         theoreticalPrice: theo,
         theoMultiple,
+        cleanRoute: clean,
+        cleanMultiple,
         hedgeVenue: makerIsSell ? c.buyVenue : c.sellVenue,
         hedgePrice: makerIsSell ? c.entry : c.exit,
         hedgeSize: (makerIsSell ? hedgeQuote?.askSize : hedgeQuote?.bidSize) ?? null,
@@ -405,6 +425,9 @@ function formatMakerHit(h: MakerQuoteHit): string {
     `${makerAction} ${label(h.makerVenue)} ${h.makerSide} ${h.makerPrice.toFixed(2)} × ${size(h.makerSize)} (single maker)${model}`,
     `${hedgeAction} ${label(h.hedgeVenue)} ${h.makerSide === 'bid' ? 'ask' : 'bid'} ${h.hedgePrice.toFixed(2)} × ${size(h.hedgeSize)}`,
     `net ${h.netPerContractUsdc.toFixed(2)} USDC/ctr after fees + capital · clip ${size(h.clipSize)} → ${h.totalUsdc.toFixed(2)} USDC`,
+    h.cleanRoute && h.cleanMultiple != null
+      ? `${h.cleanMultiple.toFixed(1)}× the best route without a single maker (${label(h.cleanRoute.buyVenue)} → ${label(h.cleanRoute.sellVenue)} ${h.cleanRoute.netPerContractUsdc.toFixed(2)}/ctr)`
+      : 'no profitable route without the maker',
     h.marginPerContract
       ? `${label(h.makerVenue)} margin ≈ ${h.marginPerContract.imUsd.toFixed(0)} USDC/ctr IM (MM ${h.marginPerContract.mmUsd.toFixed(0)}) after an RFQ fill — estimate`
       : '',

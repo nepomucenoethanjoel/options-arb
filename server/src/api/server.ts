@@ -8,6 +8,7 @@ import type WebSocket from 'ws';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { honestTotalNetUsdc, isHeadlineProfitable, isTwoLegExecutable, type Signal, type SignalKpis, type VenueHealthSnapshot } from '@options-arb/shared';
 import type { AppConfig } from '../config';
+import { findMakerQuoteHits } from '../alerts';
 import { flickerGapMs, summarizeStoredEpisodes } from '../episodes';
 import type { OlivePoolSnapshot } from '../olivePools';
 import { summarizeCallputFills, type CallputFillRecord } from '../callputRecorder';
@@ -226,6 +227,16 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
     const latest = orchestrator.latest;
     const signals = (latest?.signals ?? []).filter((s) => s.isOpportunity);
     return { ts: latest?.ts ?? null, signals, config: latest?.config ?? null };
+  });
+
+  // Current maker-quote hits (alerts.ts) with their multiple over the best clean route;
+  // ?all=1 also lists the ones MAKER_ALERT_MIN_CLEAN_MULTIPLE keeps out of alerts.
+  app.get('/api/maker-hits', async (req) => {
+    const q = req.query as { all?: string };
+    const latest = orchestrator.latest;
+    const laneCfg = q.all === '1' ? { ...cfg, makerAlertMinCleanMultiple: 0 } : cfg;
+    const hits = latest ? findMakerQuoteHits(latest.signals, orchestrator.fullRows, laneCfg, latest.ts) : [];
+    return { ts: latest?.ts ?? null, minCleanMultiple: cfg.makerAlertMinCleanMultiple, minTheoMultiple: cfg.makerAlertMinTheoMultiple, hits };
   });
 
   app.get('/api/surface', async (req, reply) => {

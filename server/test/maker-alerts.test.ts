@@ -129,6 +129,37 @@ describe('maker-quote lane — gating', () => {
   });
 });
 
+describe('maker-quote lane — multiple over the best clean route', () => {
+  const alt = (sellVenue: 'deribit' | 'okx', net: number, flags: string[] = []) => ({
+    buyVenue: 'okx' as const, sellVenue, ivSpreadVols: 10, entryPriceUsdc: 53.5, exitPriceUsdc: 53.5 + net,
+    netAfterCapitalUsdc: net, maxExecutableSize: 1, totalNetUsdc: net, honestTotalNetUsdc: net, flags,
+  });
+  const withAlts = (...alternatives: ReturnType<typeof alt>[]) => { const s = sig(); s.alternatives = alternatives; return s; };
+  const gate = { ...lane, makerAlertMinCleanMultiple: 2 };
+
+  it('the maker as the only profitable route passes, with no multiple', () => {
+    const [h] = findMakerQuoteHits([withAlts(alt('deribit', -3))], rows(), gate, NOW);
+    expect(h).toMatchObject({ cleanRoute: { buyVenue: 'okx', sellVenue: 'deribit', netPerContractUsdc: -3 }, cleanMultiple: null });
+    expect(findMakerQuoteHits([sig()], rows(), gate, NOW)[0]).toMatchObject({ cleanRoute: null, cleanMultiple: null });
+  });
+
+  it('passes when the maker pays the multiple over the best clean route, and says so', () => {
+    const [h] = findMakerQuoteHits([withAlts(alt('deribit', 20), alt('okx', 40))], rows(), gate, NOW);
+    expect(h!.cleanRoute).toEqual({ buyVenue: 'okx', sellVenue: 'okx', netPerContractUsdc: 40 });
+    expect(h!.cleanMultiple).toBeCloseTo(138.4 / 40, 9);
+  });
+
+  it('drops a maker route that pays about what a clean venue pays (a fair maker beside a cheap leg)', () => {
+    expect(findMakerQuoteHits([withAlts(alt('deribit', 120))], rows(), gate, NOW)).toHaveLength(0);
+    expect(findMakerQuoteHits([withAlts(alt('deribit', 120))], rows(), { ...gate, makerAlertMinCleanMultiple: 0 }, NOW)).toHaveLength(1);
+  });
+
+  it('only routes without a headline-blocking flag count as clean', () => {
+    const [h] = findMakerQuoteHits([withAlts(alt('deribit', 120, ['stale']), alt('okx', 30))], rows(), gate, NOW);
+    expect(h!.cleanRoute!.netPerContractUsdc).toBe(30);
+  });
+});
+
 describe('maker-quote lane — delivery', () => {
   afterEach(() => vi.unstubAllGlobals());
   const cfg = {
@@ -148,6 +179,7 @@ describe('maker-quote lane — delivery', () => {
     expect(text).toContain('sell to Hypercall bid 195.03 × 0.9 (single maker) · Hypercall model 48.20 (4.0× in our favour)');
     expect(text).toContain('buy on OKX ask 53.50 × 25');
     expect(text).toContain('net 138.40 USDC/ctr');
+    expect(text).toContain('no profitable route without the maker');
     expect(text).toMatch(/Hypercall margin ≈ \d+ USDC\/ctr IM/);
     expect(text).toContain('one maker, unproven at size');
     await alerter.process([sig()], rows());

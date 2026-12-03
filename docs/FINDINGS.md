@@ -71,6 +71,16 @@ what the data showed when it was checked.
   single-maker quote crosses a clean book after fees (≥ $5/contract, ≥ $10
   total by default), with the maker's size, Hypercall's model price and an
   estimated margin. Detection latency ≈ one cycle (~35 s) + up to one more.
+- **Most maker quotes are fair (row 101).** On 2026-12-03 the one BTC maker
+  re-quoted every ~3 s, tracking spot, at prices in line with OKX/Coincall/
+  Deribit — big "maker" edges then were really Olive being cheap, payable
+  through OKX too. So a maker alert now also needs the maker route to pay
+  ≥ 2× the best route without a single maker (`MAKER_ALERT_MIN_CLEAN_MULTIPLE`),
+  or be the only profitable route — as the 46000-P on 2026-11-20 was. The
+  alert shows that multiple; `/api/maker-hits` lists current hits.
+- **An alert's maker price is up to a cycle old:** the exact price lasts
+  ~3–6 s; what persists is the maker's pricing (the 46000-P stayed ~40 min).
+  Hypercall's RFQ gives a fresh quote when you trade.
 - **IV direction blind spot (fixed, row 84):** a maker venue's IV is its
   oracle (Deribit's), not the maker's quote — the engine now also evaluates
   pairs whose *prices* cross (`iv_inverted`).
