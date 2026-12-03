@@ -113,7 +113,7 @@ generic webhook. `ALERTS_ENABLED=true` turns them on;
 | Lane | Fires when | Settings |
 |---|---|---|
 | **Opportunities** | a clean, executable pair's honest total clears the threshold; one digest per cycle, best first | `ALERT_MIN_TOTAL_USDC`, `ALERT_COOLDOWN_MS` |
-| **Maker quotes** | a single-maker RFQ quote (Hypercall) crosses a clean book after fees — shows the maker's size, the venue's model price, an estimated margin | `MAKER_ALERTS`, `MAKER_ALERT_MIN_NET_USDC` (5), `MAKER_ALERT_MIN_TOTAL_USDC` (10), `MAKER_ALERT_MIN_THEO_MULTIPLE` (0 = off), `MAKER_ALERT_COOLDOWN_MS` |
+| **Maker quotes** | a single-maker RFQ quote (Hypercall) crosses a clean book after fees **and pays at least 2× the best route without a single maker** (or is the only profitable route) — shows the maker's size, that multiple, the venue's model price, an estimated margin; current hits at `/api/maker-hits` (`?all=1` without the multiple gate) | `MAKER_ALERTS`, `MAKER_ALERT_MIN_NET_USDC` (5), `MAKER_ALERT_MIN_TOTAL_USDC` (10), `MAKER_ALERT_MIN_CLEAN_MULTIPLE` (2), `MAKER_ALERT_MIN_THEO_MULTIPLE` (0 = off), `MAKER_ALERT_COOLDOWN_MS` |
 | **Olive pools** | a hedgeable Olive market the app doesn't track gets free capacity | `OLIVE_POOL_WATCH`, `OLIVE_POOL_ALERT_USD` |
 
 ## Dashboard and API
@@ -129,7 +129,7 @@ generic webhook. `ALERTS_ENABLED=true` turns them on;
 
 REST: `/api/overview`, `/api/opportunities`, `/api/pair?pairKey=…`,
 `/api/history`, `/api/surface`, `/api/parity`, `/api/episodes/summary`,
-`/api/olive-pools`, `/api/callput-fills`, `/api/health`. WebSocket pushes each cycle.
+`/api/olive-pools`, `/api/callput-fills`, `/api/maker-hits`, `/api/health`. WebSocket pushes each cycle.
 
 ## Verification
 

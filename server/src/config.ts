@@ -173,6 +173,10 @@ export interface AppConfig {
   /** > 0: also require the maker quote this many times off its venue's own
    *  model price (bid / model when selling, model / ask when buying). 0 = off. */
   makerAlertMinTheoMultiple: number;
+  /** > 0: also require the maker route's net per contract to be at least this many times
+   *  the best route on the same contract without a headline-blocking flag (a maker route
+   *  with no profitable clean alternative always passes). 0 = off. */
+  makerAlertMinCleanMultiple: number;
   makerAlertCooldownMs: number;
 }
 
@@ -325,6 +329,7 @@ export function loadConfig(): AppConfig {
     makerAlertMinNetUsdc: num('MAKER_ALERT_MIN_NET_USDC', 5),
     makerAlertMinTotalUsdc: num('MAKER_ALERT_MIN_TOTAL_USDC', 10),
     makerAlertMinTheoMultiple: num('MAKER_ALERT_MIN_THEO_MULTIPLE', 0),
+    makerAlertMinCleanMultiple: num('MAKER_ALERT_MIN_CLEAN_MULTIPLE', 2),
     makerAlertCooldownMs: num('MAKER_ALERT_COOLDOWN_MS', 600000),
   };
 }
