@@ -78,6 +78,16 @@ what the data showed when it was checked.
   ≥ 2× the best route without a single maker (`MAKER_ALERT_MIN_CLEAN_MULTIPLE`),
   or be the only profitable route — as the 46000-P on 2026-11-20 was. The
   alert shows that multiple; `/api/maker-hits` lists current hits.
+- **ANT: a standing maker-vs-book gap (row 102).** Hypercall's ANT maker bids far above Derive's
+  asks on the same instruments (same index, same 21:00 UTC expiry): on 2026-12-05 26 strikes crossed,
+  Dec-18 edges $3–5.60/contract (up to ~1.5× the option's price), ≈ $4k gross at Derive's top size,
+  and it held through every 10-s poll for minutes and through steady arb flow. Matched fills show it
+  traded since 2026-12-03 03:47 UTC, edges $0.4–1.2 at first, $3–4 by Dec-4 evening. Derive's book
+  (~80/strike) and cash, not Hypercall, limit the size. Risks: settlement rules differ (Derive ~2-min
+  close average vs Hypercall's 30-min) — only partly cancelled by holding calls and puts; and the
+  Hypercall shorts margin alone (a rally is the danger with more calls than puts).
+- **Maker alerts now count the share of the price too** (`MAKER_ALERT_MIN_NET_PCT`, 10%): a $7 ANT
+  option netting $3.87 is a 54% edge but never reached $5/contract, so ANT never alerted before.
 - **An alert's maker price is up to a cycle old:** the exact price lasts
   ~3–6 s; what persists is the maker's pricing (the 46000-P stayed ~40 min).
   Hypercall's RFQ gives a fresh quote when you trade.
@@ -187,7 +197,8 @@ One month of hourly data (2026-10-22 → 11-21):
 | Silver (Olive SLVON ↔ Coincall XAG) | a measured, stable SLVON/XAG ratio (~0.906 on one snapshot) |
 | Wrapper basis at Olive's own oracle | Pyth history (needs a key) or Olive's own history |
 | Hypercall `single_maker` lift | more fills at size (see docs/live-fill-checklist.md) |
-| Derive ANT/XAUT settlement | undocumented — ask Derive |
+| Derive ANT/XAUT settlement | undocumented — ANT inferred from the 2026-12-04 print (row 102); confirm with Derive |
+| Hypercall ANT settlement | not in its docs' equity list — confirm the 30-min `xyz:ANT` rule with Hypercall |
 | Olive call settlement asset in `VENUE_SPECS` | set calls → underlying (golden replay needs re-recording) |
 | Olive order rate on small pools (row 99) | model the fixed-rate premium from `fixedRateWheel` as Olive's client does (2 fills off by 3–6%) |
 | Olive demand-surface sell-back value | price the refund when closing early (client `D`: min(worth, held)) — the app assumes hold-to-expiry |

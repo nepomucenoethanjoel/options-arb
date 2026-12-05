@@ -169,6 +169,9 @@ export interface AppConfig {
   makerAlertsEnabled: boolean;
   /** Minimum net after fees + capital, USDC per contract. */
   makerAlertMinNetUsdc: number;
+  /** > 0: a maker route also clears the per-contract minimum when its net is at least this
+   *  fraction of the price paid (cheap underlyings: an ANT option worth $7 can't net $5). */
+  makerAlertMinNetPct: number;
   /** Minimum clip total, USDC. */
   makerAlertMinTotalUsdc: number;
   /** > 0: also require the maker quote this many times off its venue's own
@@ -332,6 +335,7 @@ export function loadConfig(): AppConfig {
     alertMinTotalUsdc: num('ALERT_MIN_TOTAL_USDC', 0),
     makerAlertsEnabled: bool('MAKER_ALERTS', true),
     makerAlertMinNetUsdc: num('MAKER_ALERT_MIN_NET_USDC', 5),
+    makerAlertMinNetPct: num('MAKER_ALERT_MIN_NET_PCT', 10) / 100,
     makerAlertMinTotalUsdc: num('MAKER_ALERT_MIN_TOTAL_USDC', 10),
     makerAlertMinTheoMultiple: num('MAKER_ALERT_MIN_THEO_MULTIPLE', 0),
     makerAlertMinCleanMultiple: num('MAKER_ALERT_MIN_CLEAN_MULTIPLE', 2),

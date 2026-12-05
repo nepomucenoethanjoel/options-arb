@@ -160,6 +160,33 @@ describe('maker-quote lane — multiple over the best clean route', () => {
   });
 });
 
+describe('maker-quote lane — per-contract minimum as a share of the price paid', () => {
+  // Shaped on ANT-20261218-130-C, 2026-12-05 00:20 UTC on the box: buy Derive 7.18, sell the Hypercall maker 11.545,
+  // $3.87/ctr after fees + capital, 80 contracts → $308.94.
+  const ant = (overrides: Partial<Signal> = {}) => sig({
+    pairKey: PAIR, entryPriceUsdc: 7.18, exitPriceUsdc: 11.545, netAfterCapitalUsdc: 3.87, maxExecutableSize: 80, totalNetUsdc: 308.94,
+    buyVenue: 'okx', sellVenue: 'hypercall', ...overrides,
+  });
+
+  it('a cheap option netting a big share of its price passes under the $5 minimum', () => {
+    const [h] = findMakerQuoteHits([ant()], rows(), { ...lane, makerAlertMinNetPct: 0.1 }, NOW);
+    expect(h).toMatchObject({ netPerContractUsdc: 3.87, totalUsdc: 308.94 });
+    expect(h!.netPctOfEntry).toBeCloseTo(3.87 / 7.18, 9);
+  });
+
+  it('without the relative minimum it stays blocked (the old behaviour)', () => {
+    expect(findMakerQuoteHits([ant()], rows(), { ...lane, makerAlertMinNetPct: 0 }, NOW)).toHaveLength(0);
+  });
+
+  it('a small share of an expensive option still needs the absolute $5', () => {
+    expect(findMakerQuoteHits([ant({ entryPriceUsdc: 2000, exitPriceUsdc: 2004, netAfterCapitalUsdc: 4, totalNetUsdc: 40 })], rows(), { ...lane, makerAlertMinNetPct: 0.1 }, NOW)).toHaveLength(0);
+  });
+
+  it('the clip total minimum still applies', () => {
+    expect(findMakerQuoteHits([ant({ totalNetUsdc: 9 })], rows(), { ...lane, makerAlertMinNetPct: 0.1 }, NOW)).toHaveLength(0);
+  });
+});
+
 describe('maker-quote lane — delivery', () => {
   afterEach(() => vi.unstubAllGlobals());
   const cfg = {
