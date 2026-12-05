@@ -41,7 +41,11 @@ fraction. A quote with no price on a side has that side `null` (never 0).
   - NVDA: 15:00 CT, 2-min spot TWAP. WTI: 13:30 CT, 2-min futures VWAP.
   - RWA markets trade 23/5 (Sun 17:00 ET → Fri 16:00 ET); no weekend,
     holiday or early-close expiries; forward and vols frozen while closed.
-- **Gaps:** ANT and XAUT settlement undocumented. US500/US100 are not mapped
+- **ANT (Anthropic, Nasdaq since 2026-11-19; row 102):** listed ~2026-11-22, expiries 21:00 UTC
+  (16:00 ET); index tracks Hyperliquid's `xyz:ANT` oracle within ~0.1% (Block Scholes feed). The
+  2026-12-04 settlement (125.51) matched a 2–5-min closing average of the Nasdaq price — consistent
+  with the NVDA rule. Not in Derive's docs. RFQs take up to 5 legs, ≥ 100 contracts per leg.
+- **Gaps:** ANT (inferred above) and XAUT settlement undocumented. US500/US100 are not mapped
   to SPYX/QQQX (futures carry + token gap, rows 94–95).
 
 ## Olive Exchange (Solana)
@@ -112,6 +116,10 @@ fraction. A quote with no price on a side has that side `null` (never 0).
   These pairs reach the **maker-quote alert lane** instead (row 82).
 - **Fees (row 38):** 0% today; modelled at the published 5 bp taker + 1.5 bp settlement.
 - **Expiry:** crypto 08:00 UTC; stocks 21:00 UTC.
+- **ANT (row 102):** index = Hyperliquid `xyz:ANT` `oraclePx` exactly; settlement presumably the
+  stock rule (30-min robust average of that oracle) — ANT is not in the docs' equity list. The ANT
+  maker prices far above Derive's books (see FINDINGS §3). The API sometimes returns a partial
+  quote list (≈1 poll in 7), so a cycle can read `no_book` on a strike that is quoted.
 - **Margin (row 83):** portfolio margin; IM = max(weighted scanning loss over
   17 scenarios, 1.5% × strike) + 1% × spot within 48 h; MM = 0.85 × IM.
   Resting sell orders reserve more (the unweighted worst scenario price).
