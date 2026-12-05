@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import type { Venue } from '@options-arb/shared';
 import { CALLPUT_EXECUTION_FEE_ETH } from './signals/fees';
+import { parsePriceAlerts, type PriceAlertRule } from './priceAlerts';
 
 function str(name: string, def: string): string {
   const v = process.env[name];
@@ -178,6 +179,10 @@ export interface AppConfig {
    *  with no profitable clean alternative always passes). 0 = off. */
   makerAlertMinCleanMultiple: number;
   makerAlertCooldownMs: number;
+  /** Price-level notices (priceAlerts.ts), e.g. "ANT>=150,ANT>=165:add margin,ANT<=100"; empty = off. */
+  priceAlerts: PriceAlertRule[];
+  /** How far (fraction) the spot must move back past a level before its alert re-arms. */
+  priceAlertRearmPct: number;
 }
 
 /**
@@ -331,5 +336,7 @@ export function loadConfig(): AppConfig {
     makerAlertMinTheoMultiple: num('MAKER_ALERT_MIN_THEO_MULTIPLE', 0),
     makerAlertMinCleanMultiple: num('MAKER_ALERT_MIN_CLEAN_MULTIPLE', 2),
     makerAlertCooldownMs: num('MAKER_ALERT_COOLDOWN_MS', 600000),
+    priceAlerts: parsePriceAlerts(process.env.PRICE_ALERTS),
+    priceAlertRearmPct: num('PRICE_ALERT_REARM_PCT', 1) / 100,
   };
 }
