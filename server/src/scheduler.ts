@@ -26,6 +26,7 @@ import { withDeadline } from './util';
 import type { Storage } from './storage';
 import type { Alerter } from './alerts';
 import { EpisodeTracker } from './episodes';
+import { PriceAlertWatcher, formatPriceAlert } from './priceAlerts';
 
 /** Compact projection for the WS push — full rows stay server-side. */
 export function toLiteRows(rows: MatchRow[], pricing?: Omit<Parameters<typeof effectivePrices>[2], 'spot'> & { spots: Record<string, number | null> }): MatchRowLite[] {
@@ -146,6 +147,7 @@ export class Orchestrator extends EventEmitter {
   private running = false;
   private pruneTimer: NodeJS.Timeout | null = null;
   readonly episodes: EpisodeTracker;
+  private readonly priceAlerts: PriceAlertWatcher;
 
   constructor(
     private readonly cfg: AppConfig,
@@ -158,6 +160,7 @@ export class Orchestrator extends EventEmitter {
   ) {
     super();
     this.episodes = new EpisodeTracker(storage);
+    this.priceAlerts = new PriceAlertWatcher(cfg.priceAlerts ?? [], cfg.priceAlertRearmPct ?? 0.01);
     // Static vol pins age — surface when they were set so the UI can nag.
     this.volPinnedAt = Object.keys(cfg.oliveVolOverrides).length > 0 ? Date.now() : null;
   }
@@ -401,8 +404,16 @@ export class Orchestrator extends EventEmitter {
       this.emit('cycle', payload);
 
       if (this.alerter) void this.alerter.process(allSignals, this.fullRows);
+      if (this.alerter) void this.sendPriceAlerts(spots);
     } finally {
       this.busy = false;
+    }
+  }
+
+  /** Price-level notices for this cycle's spots; a level stays armed until a notice is delivered. */
+  private async sendPriceAlerts(spots: Record<string, number | null>): Promise<void> {
+    for (const hit of this.priceAlerts.due(spots)) {
+      if (await this.alerter!.notify(formatPriceAlert(hit))) this.priceAlerts.markFired(hit.key);
     }
   }
 
