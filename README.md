@@ -115,6 +115,7 @@ generic webhook. `ALERTS_ENABLED=true` turns them on;
 | **Opportunities** | a clean, executable pair's honest total clears the threshold; one digest per cycle, best first | `ALERT_MIN_TOTAL_USDC`, `ALERT_COOLDOWN_MS` |
 | **Maker quotes** | a single-maker RFQ quote (Hypercall) crosses a clean book after fees **and pays at least 2× the best route without a single maker** (or is the only profitable route) — shows the maker's size, that multiple, the venue's model price, an estimated margin; current hits at `/api/maker-hits` (`?all=1` without the multiple gate) | `MAKER_ALERTS`, `MAKER_ALERT_MIN_NET_USDC` (5) or `MAKER_ALERT_MIN_NET_PCT` (10% of the price paid — cheap underlyings like ANT), `MAKER_ALERT_MIN_TOTAL_USDC` (10), `MAKER_ALERT_MIN_CLEAN_MULTIPLE` (2), `MAKER_ALERT_MIN_THEO_MULTIPLE` (0 = off), `MAKER_ALERT_COOLDOWN_MS` |
 | **Olive pools** | a hedgeable Olive market the app doesn't track gets free capacity | `OLIVE_POOL_WATCH`, `OLIVE_POOL_ALERT_USD` |
+| **Contract admin** | Hypercall's contract code, upgrade owners, timelock delay or admin-multisig signers/threshold change, or the multisig executes transactions; the snapshot is kept in `DATA_DIR`, so changes while the box was down are reported | `CONTRACT_WATCH` (on when Hypercall is a venue), `CONTRACT_WATCH_MS` (120000), `CONTRACT_WATCH_SAFE_NONCE`, `HYPEREVM_RPC_URL` |
 | **Price levels** | an underlying's cycle spot (the first venue index — Derive's where listed) crosses a level you set, e.g. near a position's danger zone; once per crossing, re-armed after a move back | `PRICE_ALERTS` (e.g. `ANT>=150,ANT>=165:close the calls,ANT<=100`), `PRICE_ALERT_REARM_PCT` (1) |
 
 ## Dashboard and API
@@ -130,7 +131,7 @@ generic webhook. `ALERTS_ENABLED=true` turns them on;
 
 REST: `/api/overview`, `/api/opportunities`, `/api/pair?pairKey=…`,
 `/api/history`, `/api/surface`, `/api/parity`, `/api/episodes/summary`,
-`/api/olive-pools`, `/api/callput-fills`, `/api/maker-hits`, `/api/health`. WebSocket pushes each cycle.
+`/api/olive-pools`, `/api/callput-fills`, `/api/maker-hits`, `/api/contract-watch`, `/api/health`. WebSocket pushes each cycle.
 
 ## Verification
 

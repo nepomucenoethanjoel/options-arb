@@ -76,6 +76,12 @@ export interface AppConfig {
   callputMinIntervalMs: number;
   /** Callput request/fill recorder (callputRecorder.ts, row 88): on by default when Callput is a venue. */
   callputRecorder: boolean;
+  /** Hypercall contract admin-change watcher (contractWatch.ts, row 103). */
+  contractWatch: boolean;
+  contractWatchMs: number;
+  /** Also report admin-multisig transactions that change no watched value. */
+  contractWatchSafeNonce: boolean;
+  hyperEvmRpcUrl: string;
   callputRpcUrl: string;
   callputRecorderPollMs: number;
   deribitBaseUrl: string;
@@ -276,6 +282,10 @@ export function loadConfig(): AppConfig {
     callputMinIntervalMs: Math.max(15_000, num('CALLPUT_MIN_INTERVAL_MS', 60_000)),
     callputFeedUrl: str('CALLPUT_FEED_URL', 'https://app-data-base.s3.ap-southeast-1.amazonaws.com/market-data.json'),
     callputRecorder: bool('CALLPUT_RECORDER', extraVenues.includes('callput')),
+    contractWatch: bool('CONTRACT_WATCH', extraVenues.includes('hypercall')),
+    contractWatchMs: num('CONTRACT_WATCH_MS', 120000),
+    contractWatchSafeNonce: bool('CONTRACT_WATCH_SAFE_NONCE', true),
+    hyperEvmRpcUrl: str('HYPEREVM_RPC_URL', 'https://rpc.hyperliquid.xyz/evm'),
     callputRpcUrl: str('CALLPUT_RPC_URL', 'https://base-rpc.publicnode.com'),
     callputRecorderPollMs: Math.max(5_000, num('CALLPUT_RECORDER_POLL_MS', 15_000)),
 

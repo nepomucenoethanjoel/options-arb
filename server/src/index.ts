@@ -18,6 +18,7 @@ import { SqliteStorage } from './storage/sqlite';
 import { Orchestrator, type CyclePayload } from './scheduler';
 import { Alerter } from './alerts';
 import { buildServer } from './api/server';
+import { ContractWatcher, hypercallChecks } from './contractWatch';
 
 async function main(): Promise<void> {
   const cfg = loadConfig();
@@ -70,7 +71,10 @@ async function main(): Promise<void> {
   const callputFills = cfg.callputRecorder
     ? new CallputRecorder({ rpcUrl: cfg.callputRpcUrl, feedUrl: cfg.callputFeedUrl, file: join(cfg.dataDir, 'callput-fills.jsonl'), pollMs: cfg.callputRecorderPollMs })
     : null;
-  const app = await buildServer({ cfg, orchestrator, storage, olive, olivePools: olivePools ?? undefined, callputFills: callputFills ?? undefined });
+  const contractWatch = cfg.contractWatch
+    ? new ContractWatcher({ venue: 'Hypercall', rpcUrl: cfg.hyperEvmRpcUrl, checks: hypercallChecks(cfg.contractWatchSafeNonce), stateFile: join(cfg.dataDir, 'contract-watch-hypercall.json'), intervalMs: cfg.contractWatchMs, notify: (t) => alerter.notify(t) })
+    : null;
+  const app = await buildServer({ cfg, orchestrator, storage, olive, olivePools: olivePools ?? undefined, callputFills: callputFills ?? undefined, contractWatch: contractWatch ?? undefined });
 
   await app.listen({ port: cfg.port, host: cfg.host });
   console.log(`[options-arb] API + WS listening on http://${cfg.host}:${cfg.port}`);
@@ -83,6 +87,7 @@ async function main(): Promise<void> {
   oliveRealtime?.start();
   olivePools?.start();
   callputFills?.start();
+  contractWatch?.start();
   if (oliveRealtime) {
     console.log(
       `[options-arb] olive realtime stream on (${cfg.oliveRealtimeUrl}), early re-price trigger ${cfg.oliveRealtimeSpotTriggerPct}%`,
@@ -101,6 +106,7 @@ async function main(): Promise<void> {
     oliveRealtime?.stop();
     olivePools?.stop();
     callputFills?.stop();
+    contractWatch?.stop();
     try {
       await app.close();
     } catch {

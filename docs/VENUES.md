@@ -116,6 +116,10 @@ fraction. A quote with no price on a side has that side `null` (never 0).
   These pairs reach the **maker-quote alert lane** instead (row 82).
 - **Fees (row 38):** 0% today; modelled at the published 5 bp taker + 1.5 bp settlement.
 - **Expiry:** crypto 08:00 UTC; stocks 21:00 UTC.
+- **Contracts (row 103):** Mainnet Alpha, operator-controlled. A 2-of-3 Safe (plain-wallet signers)
+  drives a 30-second timelock that can upgrade the exchange and every user account at once; a single
+  operator key sequences all trading; no audit published. Treat balances there as custodial. The
+  watcher (`CONTRACT_WATCH`) alerts on any change to implementations, owners, the delay or the signers.
 - **ANT (row 102):** index = Hyperliquid `xyz:ANT` `oraclePx` exactly; settlement presumably the
   stock rule (30-min robust average of that oracle) — ANT is not in the docs' equity list. The ANT
   maker prices far above Derive's books (see FINDINGS §3). The API sometimes returns a partial
