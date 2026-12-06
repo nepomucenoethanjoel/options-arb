@@ -24,6 +24,7 @@ export interface ApiDeps {
   };
   olivePools?: { latest(): OlivePoolSnapshot[] };
   callputFills?: { latest(limit?: number): CallputFillRecord[]; lastError: string | null };
+  contractWatch?: { snapshot(): { venue: string; values: Record<string, string>; lastPollAt: number | null; lastError: string | null } };
 }
 
 type RealtimeHealthLike = {
@@ -276,6 +277,8 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
   });
 
   // Every Olive market's free capacity and hedge venues (watcher sweep, ~10 min old at most).
+  app.get('/api/contract-watch', async () => deps.contractWatch?.snapshot() ?? { venue: null, values: {}, lastPollAt: null, lastError: 'disabled' });
+
   app.get('/api/olive-pools', async () => ({ pools: deps.olivePools?.latest() ?? [], thresholdUsd: cfg.olivePoolAlertUsd }));
 
   app.get('/api/parity', async (req, reply) => {

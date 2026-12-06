@@ -88,6 +88,10 @@ what the data showed when it was checked.
   Hypercall shorts margin alone (a rally is the danger with more calls than puts).
 - **Maker alerts now count the share of the price too** (`MAKER_ALERT_MIN_NET_PCT`, 10%): a $7 ANT
   option netting $3.87 is a 54% edge but never reached $5/contract, so ANT never alerted before.
+- **Venue risk (row 103):** Hypercall's contracts can be upgraded by a 2-of-3 multisig through a
+  30-second timelock, and one operator key runs the sequencer; no audit is published. Keep only the
+  position's margin plus a modest buffer there and withdraw after each settlement. The box alerts on any
+  admin change (`🛡 CONTRACTS`).
 - **An alert's maker price is up to a cycle old:** the exact price lasts
   ~3–6 s; what persists is the maker's pricing (the 46000-P stayed ~40 min).
   Hypercall's RFQ gives a fresh quote when you trade.
