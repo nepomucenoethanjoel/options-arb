@@ -23,6 +23,11 @@ fraction. A quote with no price on a side has that side `null` (never 0).
 | Aevo | order book | BTC ETH SOL HYPE | USDC | ✓ |
 | Bybit, Binance | — | deferred (geo-block the US host) | — | — |
 
+**New listings (row 104):** the listing watcher polls each venue's public option-listing endpoint —
+Derive `get_all_currencies` (`option` non-null), Hypercall `/markets`, Deribit `get_instruments?currency=any&kind=option`,
+OKX `public/underlying?instType=OPTION`, Gate `options/underlyings` — and alerts on symbols a venue newly lists.
+Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly perps) are not polled.
+
 ---
 
 ## Derive (EVM / OP-stack)

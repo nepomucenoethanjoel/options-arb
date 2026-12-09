@@ -1,0 +1,87 @@
+{
+ "captured_at": "2026-12-09T06:02:19.860Z",
+ "source": "GET https://www.deribit.com/api/v2/public/get_instruments?currency=any&kind=option&expired=false (one instrument per base/counter/index)",
+ "result": [
+  {
+   "instrument_name": "AVAX_USDC-9DEC26-5-C",
+   "base_currency": "AVAX",
+   "counter_currency": "USDC",
+   "quote_currency": "USDC",
+   "price_index": "avax_usdc",
+   "kind": "option",
+   "is_active": true
+  },
+  {
+   "instrument_name": "BTC-9DEC26-37000-C",
+   "base_currency": "BTC",
+   "counter_currency": "USD",
+   "quote_currency": "BTC",
+   "price_index": "btc_usd",
+   "kind": "option",
+   "is_active": true
+  },
+  {
+   "instrument_name": "BTC_USDC-9DEC26-37000-C",
+   "base_currency": "BTC",
+   "counter_currency": "USDC",
+   "quote_currency": "USDC",
+   "price_index": "btc_usdc",
+   "kind": "option",
+   "is_active": true
+  },
+  {
+   "instrument_name": "ETH-9DEC26-1100-C",
+   "base_currency": "ETH",
+   "counter_currency": "USD",
+   "quote_currency": "ETH",
+   "price_index": "eth_usd",
+   "kind": "option",
+   "is_active": true
+  },
+  {
+   "instrument_name": "ETH_USDC-9DEC26-1100-C",
+   "base_currency": "ETH",
+   "counter_currency": "USDC",
+   "quote_currency": "USDC",
+   "price_index": "eth_usdc",
+   "kind": "option",
+   "is_active": true
+  },
+  {
+   "instrument_name": "HYPE_USDC-9DEC26-50-C",
+   "base_currency": "HYPE",
+   "counter_currency": "USDC",
+   "quote_currency": "USDC",
+   "price_index": "hype_usdc",
+   "kind": "option",
+   "is_active": true
+  },
+  {
+   "instrument_name": "SOL_USDC-9DEC26-52-C",
+   "base_currency": "SOL",
+   "counter_currency": "USDC",
+   "quote_currency": "USDC",
+   "price_index": "sol_usdc",
+   "kind": "option",
+   "is_active": true
+  },
+  {
+   "instrument_name": "TRX_USDC-9DEC26-0d24-C",
+   "base_currency": "TRX",
+   "counter_currency": "USDC",
+   "quote_currency": "USDC",
+   "price_index": "trx_usdc",
+   "kind": "option",
+   "is_active": true
+  },
+  {
+   "instrument_name": "XRP_USDC-9DEC26-0d7-C",
+   "base_currency": "XRP",
+   "counter_currency": "USDC",
+   "quote_currency": "USDC",
+   "price_index": "xrp_usdc",
+   "kind": "option",
+   "is_active": true
+  }
+ ]
+}

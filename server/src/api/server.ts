@@ -11,6 +11,7 @@ import type { AppConfig } from '../config';
 import { findMakerQuoteHits } from '../alerts';
 import { flickerGapMs, summarizeStoredEpisodes } from '../episodes';
 import type { OlivePoolSnapshot } from '../olivePools';
+import { passesVolGap, type ListingWatchSnapshot } from '../listingWatch';
 import { summarizeCallputFills, type CallputFillRecord } from '../callputRecorder';
 import type { Orchestrator } from '../scheduler';
 import type { Storage } from '../storage';
@@ -25,6 +26,7 @@ export interface ApiDeps {
   olivePools?: { latest(): OlivePoolSnapshot[] };
   callputFills?: { latest(limit?: number): CallputFillRecord[]; lastError: string | null };
   contractWatch?: { snapshot(): { venue: string; values: Record<string, string>; lastPollAt: number | null; lastError: string | null } };
+  listingWatch?: { snapshot(): ListingWatchSnapshot };
 }
 
 type RealtimeHealthLike = {
@@ -277,6 +279,14 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
   });
 
   // Every Olive market's free capacity and hedge venues (watcher sweep, ~10 min old at most).
+  // ?all=1 lists every crossing (expiry, venue pair); default only those passing the notice thresholds.
+  app.get('/api/listing-watch', async (req) => {
+    const snap = deps.listingWatch?.snapshot();
+    if (!snap) return { disabled: true };
+    const all = (req.query as { all?: string }).all === '1';
+    const t = { minStrikes: cfg.volGapMinStrikes, minVolGap: cfg.volGapMinVols, minCrossPct: cfg.volGapMinCrossPct };
+    return { ...snap, thresholds: t, gaps: all ? snap.gaps : snap.gaps.filter((g) => passesVolGap(g, t)) };
+  });
   app.get('/api/contract-watch', async () => deps.contractWatch?.snapshot() ?? { venue: null, values: {}, lastPollAt: null, lastError: 'disabled' });
 
   app.get('/api/olive-pools', async () => ({ pools: deps.olivePools?.latest() ?? [], thresholdUsd: cfg.olivePoolAlertUsd }));

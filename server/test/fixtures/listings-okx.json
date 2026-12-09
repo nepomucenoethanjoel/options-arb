@@ -1,0 +1,15 @@
+{
+ "captured_at": "2026-12-09T06:02:19.860Z",
+ "source": "GET https://www.okx.com/api/v5/public/underlying?instType=OPTION",
+ "code": "0",
+ "data": [
+  [
+   "SOL-USD",
+   "BTC-USD",
+   "ETH-USD",
+   "XAU-USD",
+   "HYPE-USD"
+  ]
+ ],
+ "msg": ""
+}

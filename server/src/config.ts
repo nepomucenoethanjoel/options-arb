@@ -81,6 +81,21 @@ export interface AppConfig {
   contractWatchMs: number;
   /** Also report admin-multisig transactions that change no watched value. */
   contractWatchSafeNonce: boolean;
+  /** Listing & vol-gap watcher (listingWatch.ts, row 104). */
+  listingWatch: boolean;
+  /** Venues whose public listing endpoint is polled for new underlyings (subset of derive, hypercall, deribit, okx, gate). */
+  listingWatchVenues: string[];
+  listingWatchMs: number;
+  /** A 📐 notice needs this many near-money strikes crossing… */
+  volGapMinStrikes: number;
+  /** …a median gap of at least this many vol points (0.15 = 15 vols)… */
+  volGapMinVols: number;
+  /** …and a median cross of at least this share of the ask… */
+  volGapMinCrossPct: number;
+  /** …for this many consecutive cycles; then at most once per cooldown per expiry and venue pair. */
+  volGapSustainCycles: number;
+  volGapCooldownMs: number;
+  volGapMaxLogMoneyness: number;
   hyperEvmRpcUrl: string;
   callputRpcUrl: string;
   callputRecorderPollMs: number;
@@ -285,6 +300,15 @@ export function loadConfig(): AppConfig {
     contractWatch: bool('CONTRACT_WATCH', extraVenues.includes('hypercall')),
     contractWatchMs: num('CONTRACT_WATCH_MS', 120000),
     contractWatchSafeNonce: bool('CONTRACT_WATCH_SAFE_NONCE', true),
+    listingWatch: bool('LISTING_WATCH', true),
+    listingWatchVenues: list('LISTING_WATCH_VENUES', ['derive', 'hypercall', 'deribit', 'okx', 'gate']).map((v) => v.toLowerCase()),
+    listingWatchMs: Math.max(5 * 60_000, num('LISTING_WATCH_MS', 30 * 60_000)),
+    volGapMinStrikes: Math.max(1, Math.round(num('VOL_GAP_MIN_STRIKES', 3))),
+    volGapMinVols: num('VOL_GAP_MIN_VOLS', 15) / 100,
+    volGapMinCrossPct: num('VOL_GAP_MIN_CROSS_PCT', 15) / 100,
+    volGapSustainCycles: Math.max(1, Math.round(num('VOL_GAP_SUSTAIN_CYCLES', 4))),
+    volGapCooldownMs: Math.max(60_000, num('VOL_GAP_COOLDOWN_MIN', 360) * 60_000),
+    volGapMaxLogMoneyness: num('VOL_GAP_MAX_LOG_MONEYNESS', 0.15),
     hyperEvmRpcUrl: str('HYPEREVM_RPC_URL', 'https://rpc.hyperliquid.xyz/evm'),
     callputRpcUrl: str('CALLPUT_RPC_URL', 'https://base-rpc.publicnode.com'),
     callputRecorderPollMs: Math.max(5_000, num('CALLPUT_RECORDER_POLL_MS', 15_000)),

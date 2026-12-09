@@ -1,0 +1,66 @@
+{
+ "captured_at": "2026-12-09T06:02:19.860Z",
+ "source": "GET https://api.gateio.ws/api/v4/options/underlyings",
+ "result": [
+  {
+   "index_time": 1796796150,
+   "name": "BTC_USDT",
+   "index_price": "47526.3"
+  },
+  {
+   "index_time": 1796796150,
+   "name": "ETH_USDT",
+   "index_price": "1419.47"
+  },
+  {
+   "index_time": 1796796150,
+   "name": "LTC_USDT",
+   "index_price": "34.48"
+  },
+  {
+   "index_time": 1796796150,
+   "name": "SOL_USDT",
+   "index_price": "59.556"
+  },
+  {
+   "index_time": 1796796150,
+   "name": "DOGE_USDT",
+   "index_price": "0.048245"
+  },
+  {
+   "index_time": 1796796150,
+   "name": "ADA_USDT",
+   "index_price": "0.12759"
+  },
+  {
+   "index_time": 1796796150,
+   "name": "XRP_USDT",
+   "index_price": "0.7875"
+  },
+  {
+   "index_time": 1796796150,
+   "name": "BNB_USDT",
+   "index_price": "446.1267"
+  },
+  {
+   "index_time": 1796796150,
+   "name": "HYPE_USDT",
+   "index_price": "59.158"
+  },
+  {
+   "index_time": 1796796150,
+   "name": "SUI_USDT",
+   "index_price": "0.585"
+  },
+  {
+   "index_time": 1796796150,
+   "name": "XAUT_USDT",
+   "index_price": "3740.4"
+  },
+  {
+   "index_time": 1796796150,
+   "name": "CL_USDT",
+   "index_price": "81.805"
+  }
+ ]
+}

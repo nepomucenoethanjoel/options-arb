@@ -92,6 +92,13 @@ what the data showed when it was checked.
   30-second timelock, and one operator key runs the sequencer; no audit is published. Keep only the
   position's margin plus a modest buffer there and withdraw after each settlement. The box alerts on any
   admin change (`🛡 CONTRACTS`).
+- **How the ANT gap ended (row 104).** On 2026-12-09 ~05:40 UTC the maker repriced to Derive's level
+  (a new package would lose $2.60/set), so a position opened 2026-12-05 closed at ~97% of its
+  hold-to-expiry edge, shedding the settlement-gap, liquidation and contract risk. Plan the exit on
+  convergence, not at expiry; and mid-trade the maker's width blew out (~$37/set on 2026-12-07), so keep
+  enough margin never to need an exit while it is wide. The shape — one maker on a young venue, a new
+  underlying, the same contract deeper elsewhere — is what the `🆕 / 📅 / 📐` watcher looks for: ANT's
+  package reads 53 vols on it; the whole live market on 2026-12-09 peaked at 7.8.
 - **An alert's maker price is up to a cycle old:** the exact price lasts
   ~3–6 s; what persists is the maker's pricing (the 46000-P stayed ~40 min).
   Hypercall's RFQ gives a fresh quote when you trade.

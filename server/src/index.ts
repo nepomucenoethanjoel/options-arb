@@ -19,6 +19,7 @@ import { Orchestrator, type CyclePayload } from './scheduler';
 import { Alerter } from './alerts';
 import { buildServer } from './api/server';
 import { ContractWatcher, hypercallChecks } from './contractWatch';
+import { LISTING_VENUES, ListingWatcher, type ListingVenue } from './listingWatch';
 
 async function main(): Promise<void> {
   const cfg = loadConfig();
@@ -64,7 +65,22 @@ async function main(): Promise<void> {
   };
   const extraVenues = cfg.extraVenues.map((v) => extraAdapters[v]());
   const alerter = new Alerter(cfg);
-  const orchestrator = new Orchestrator(cfg, derive, olive, storage, alerter, extraVenues);
+  const listingWatch = cfg.listingWatch
+    ? new ListingWatcher({
+        stateFile: join(cfg.dataDir, 'listing-watch.json'),
+        venues: LISTING_VENUES.filter((v) => cfg.listingWatchVenues.includes(v)) as ListingVenue[],
+        tracked: cfg.underlyings,
+        listingIntervalMs: cfg.listingWatchMs,
+        minStrikes: cfg.volGapMinStrikes,
+        minVolGap: cfg.volGapMinVols,
+        minCrossPct: cfg.volGapMinCrossPct,
+        sustainCycles: cfg.volGapSustainCycles,
+        cooldownMs: cfg.volGapCooldownMs,
+        maxLogMoneyness: cfg.volGapMaxLogMoneyness,
+        notify: (t) => alerter.notify(t),
+      })
+    : null;
+  const orchestrator = new Orchestrator(cfg, derive, olive, storage, alerter, extraVenues, listingWatch ?? undefined);
   const olivePools = cfg.olivePoolWatch
     ? new OlivePoolWatcher({ thresholdUsd: cfg.olivePoolAlertUsd, sweepIntervalMs: cfg.olivePoolSweepMs, tracked: cfg.underlyings, sessionBound: cfg.stockUnderlyings, notify: (t) => alerter.notify(t), spacingMs: 500 })
     : null;
@@ -74,7 +90,7 @@ async function main(): Promise<void> {
   const contractWatch = cfg.contractWatch
     ? new ContractWatcher({ venue: 'Hypercall', rpcUrl: cfg.hyperEvmRpcUrl, checks: hypercallChecks(cfg.contractWatchSafeNonce), stateFile: join(cfg.dataDir, 'contract-watch-hypercall.json'), intervalMs: cfg.contractWatchMs, notify: (t) => alerter.notify(t) })
     : null;
-  const app = await buildServer({ cfg, orchestrator, storage, olive, olivePools: olivePools ?? undefined, callputFills: callputFills ?? undefined, contractWatch: contractWatch ?? undefined });
+  const app = await buildServer({ cfg, orchestrator, storage, olive, olivePools: olivePools ?? undefined, callputFills: callputFills ?? undefined, contractWatch: contractWatch ?? undefined, listingWatch: listingWatch ?? undefined });
 
   await app.listen({ port: cfg.port, host: cfg.host });
   console.log(`[options-arb] API + WS listening on http://${cfg.host}:${cfg.port}`);
@@ -88,6 +104,7 @@ async function main(): Promise<void> {
   olivePools?.start();
   callputFills?.start();
   contractWatch?.start();
+  listingWatch?.start();
   if (oliveRealtime) {
     console.log(
       `[options-arb] olive realtime stream on (${cfg.oliveRealtimeUrl}), early re-price trigger ${cfg.oliveRealtimeSpotTriggerPct}%`,
@@ -107,6 +124,7 @@ async function main(): Promise<void> {
     olivePools?.stop();
     callputFills?.stop();
     contractWatch?.stop();
+    listingWatch?.stop();
     try {
       await app.close();
     } catch {

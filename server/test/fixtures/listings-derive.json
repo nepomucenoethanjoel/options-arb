@@ -1,0 +1,324 @@
+{
+ "captured_at": "2026-12-09T06:02:19.860Z",
+ "source": "POST https://api.derive.xyz/v3/public/get_all_currencies",
+ "result": [
+  {
+   "currency": "CC",
+   "market_type": "ALL",
+   "option": {
+    "name": "CC-OPTION"
+   },
+   "perp": {
+    "name": "CC-PERP"
+   }
+  },
+  {
+   "currency": "ADA",
+   "market_type": "ALL",
+   "option": {
+    "name": "ADA-OPTION"
+   },
+   "perp": {
+    "name": "ADA-PERP"
+   }
+  },
+  {
+   "currency": "ANT",
+   "market_type": "ALL",
+   "option": {
+    "name": "ANT-OPTION"
+   },
+   "perp": {
+    "name": "ANT-PERP"
+   }
+  },
+  {
+   "currency": "BNB",
+   "market_type": "SRM_PERP_ONLY",
+   "option": null,
+   "perp": {
+    "name": "BNB-PERP"
+   }
+  },
+  {
+   "currency": "BTC",
+   "market_type": "ALL",
+   "option": {
+    "name": "BTC-OPTION"
+   },
+   "perp": {
+    "name": "BTC-PERP"
+   }
+  },
+  {
+   "currency": "DRV",
+   "market_type": "ALL",
+   "option": {
+    "name": "DRV-OPTION"
+   },
+   "perp": {
+    "name": "DRV-PERP"
+   }
+  },
+  {
+   "currency": "ETH",
+   "market_type": "ALL",
+   "option": {
+    "name": "ETH-OPTION"
+   },
+   "perp": {
+    "name": "ETH-PERP"
+   }
+  },
+  {
+   "currency": "LIT",
+   "market_type": "ALL",
+   "option": {
+    "name": "LIT-OPTION"
+   },
+   "perp": {
+    "name": "LIT-PERP"
+   }
+  },
+  {
+   "currency": "SFP",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "SOL",
+   "market_type": "ALL",
+   "option": {
+    "name": "SOL-OPTION"
+   },
+   "perp": {
+    "name": "SOL-PERP"
+   }
+  },
+  {
+   "currency": "VVV",
+   "market_type": "ALL",
+   "option": {
+    "name": "VVV-OPTION"
+   },
+   "perp": {
+    "name": "VVV-PERP"
+   }
+  },
+  {
+   "currency": "WTI",
+   "market_type": "ALL",
+   "option": {
+    "name": "WTI-OPTION"
+   },
+   "perp": {
+    "name": "WTI-PERP"
+   }
+  },
+  {
+   "currency": "XRP",
+   "market_type": "ALL",
+   "option": {
+    "name": "XRP-OPTION"
+   },
+   "perp": {
+    "name": "XRP-PERP"
+   }
+  },
+  {
+   "currency": "ZEC",
+   "market_type": "ALL",
+   "option": {
+    "name": "ZEC-OPTION"
+   },
+   "perp": {
+    "name": "ZEC-PERP"
+   }
+  },
+  {
+   "currency": "AUSD",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "DOGE",
+   "market_type": "SRM_PERP_ONLY",
+   "option": null,
+   "perp": {
+    "name": "DOGE-PERP"
+   }
+  },
+  {
+   "currency": "FXRP",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "HYPE",
+   "market_type": "ALL",
+   "option": {
+    "name": "HYPE-OPTION"
+   },
+   "perp": {
+    "name": "HYPE-PERP"
+   }
+  },
+  {
+   "currency": "LBTC",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "LINK",
+   "market_type": "SRM_PERP_ONLY",
+   "option": null,
+   "perp": {
+    "name": "LINK-PERP"
+   }
+  },
+  {
+   "currency": "NVDA",
+   "market_type": "ALL",
+   "option": {
+    "name": "NVDA-OPTION"
+   },
+   "perp": {
+    "name": "NVDA-PERP"
+   }
+  },
+  {
+   "currency": "PUMP",
+   "market_type": "ALL",
+   "option": {
+    "name": "PUMP-OPTION"
+   },
+   "perp": {
+    "name": "PUMP-PERP"
+   }
+  },
+  {
+   "currency": "USDC",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "USDE",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "USDT",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "WBTC",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "XAUT",
+   "market_type": "ALL",
+   "option": {
+    "name": "XAUT-OPTION"
+   },
+   "perp": {
+    "name": "XAUT-PERP"
+   }
+  },
+  {
+   "currency": "CBBTC",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "KHYPE",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "SUSDE",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "US100",
+   "market_type": "ALL",
+   "option": {
+    "name": "US100-OPTION"
+   },
+   "perp": {
+    "name": "US100-PERP"
+   }
+  },
+  {
+   "currency": "US500",
+   "market_type": "ALL",
+   "option": {
+    "name": "US500-OPTION"
+   },
+   "perp": {
+    "name": "US500-PERP"
+   }
+  },
+  {
+   "currency": "WEETH",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "FXUSDC",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "WSTETH",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "CBBTC_B",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "HEMIBTC",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "JITOSOL",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "SC_USDC_2",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  },
+  {
+   "currency": "SC_USDT_2",
+   "market_type": "SRM_BASE_ONLY",
+   "option": null,
+   "perp": null
+  }
+ ]
+}
