@@ -157,6 +157,8 @@ export class Orchestrator extends EventEmitter {
     private readonly alerter?: Alerter,
     /** Additional listed venues (whole-chain getChain), polled alongside Derive. */
     private readonly extraVenues: OptionsVenueAdapter[] = [],
+    /** Listing & vol-gap watcher (row 104): fed each cycle's matched rows. */
+    private readonly listingWatch?: { observeCycle(rows: Iterable<MatchRow>, now: number, staleMs: number): Promise<string[]> },
   ) {
     super();
     this.episodes = new EpisodeTracker(storage);
@@ -405,6 +407,11 @@ export class Orchestrator extends EventEmitter {
 
       if (this.alerter) void this.alerter.process(allSignals, this.fullRows);
       if (this.alerter) void this.sendPriceAlerts(spots);
+      if (this.listingWatch) {
+        void this.listingWatch.observeCycle(allRows, now, this.staleQuoteMs()).catch((err) => {
+          console.warn('[scheduler] listing watch failed:', err instanceof Error ? err.message : err);
+        });
+      }
     } finally {
       this.busy = false;
     }

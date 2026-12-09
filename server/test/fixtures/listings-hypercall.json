@@ -1,0 +1,349 @@
+{
+ "captured_at": "2026-12-09T06:02:19.860Z",
+ "source": "GET https://api.hypercall.xyz/markets (instruments arrays dropped) — first market per underlying",
+ "success": true,
+ "data": [
+  {
+   "underlying": "AAPL",
+   "expiry": 1796850000,
+   "index_price": "352.43999999999999772626324545",
+   "instruments": []
+  },
+  {
+   "underlying": "AMAT",
+   "expiry": 1796850000,
+   "index_price": "309.27999999999997271515894675",
+   "instruments": []
+  },
+  {
+   "underlying": "AMD",
+   "expiry": 1796850000,
+   "index_price": "412.02999999999997271515894675",
+   "instruments": []
+  },
+  {
+   "underlying": "AMZN",
+   "expiry": 1796850000,
+   "index_price": "257.30000000000001136868377207",
+   "instruments": []
+  },
+  {
+   "underlying": "ANT",
+   "expiry": 1796850000,
+   "index_price": "114.28000000000000113686837718",
+   "instruments": []
+  },
+  {
+   "underlying": "ARM",
+   "expiry": 1796850000,
+   "index_price": "150",
+   "instruments": []
+  },
+  {
+   "underlying": "ASML",
+   "expiry": 1796850000,
+   "index_price": "1282.5",
+   "instruments": []
+  },
+  {
+   "underlying": "AVGO",
+   "expiry": 1796850000,
+   "index_price": "307.959999999999979536369210",
+   "instruments": []
+  },
+  {
+   "underlying": "BABA",
+   "expiry": 1796850000,
+   "index_price": "87.75799999999999556621332883",
+   "instruments": []
+  },
+  {
+   "underlying": "BE",
+   "expiry": 1796850000,
+   "index_price": "182.25999999999999090505298222",
+   "instruments": []
+  },
+  {
+   "underlying": "BOT",
+   "expiry": 1798228800,
+   "index_price": "19.564000000000000056843418856",
+   "instruments": []
+  },
+  {
+   "underlying": "BTC",
+   "expiry": 1796803200,
+   "index_price": "47525.800000000002910383045665",
+   "instruments": []
+  },
+  {
+   "underlying": "COIN",
+   "expiry": 1796850000,
+   "index_price": "97.95999999999999374722392528",
+   "instruments": []
+  },
+  {
+   "underlying": "COST",
+   "expiry": 1796850000,
+   "index_price": "1089.2000000000000454747350883",
+   "instruments": []
+  },
+  {
+   "underlying": "CRCL",
+   "expiry": 1796850000,
+   "index_price": "46.13799999999999812416717758",
+   "instruments": []
+  },
+  {
+   "underlying": "CRWD",
+   "expiry": 1796850000,
+   "index_price": "251.69999999999998863131622777",
+   "instruments": []
+  },
+  {
+   "underlying": "CRWV",
+   "expiry": 1796850000,
+   "index_price": "43.740000000000001989519660105",
+   "instruments": []
+  },
+  {
+   "underlying": "DELL",
+   "expiry": 1796850000,
+   "index_price": "333.32999999999998408384271882",
+   "instruments": []
+  },
+  {
+   "underlying": "DKNG",
+   "expiry": 1796850000,
+   "index_price": "17.707999999999998408384271893",
+   "instruments": []
+  },
+  {
+   "underlying": "DRAM",
+   "expiry": 1796850000,
+   "index_price": "39.174999999999997157829056942",
+   "instruments": []
+  },
+  {
+   "underlying": "ETH",
+   "expiry": 1796803200,
+   "index_price": "1419.5399999999999636202119288",
+   "instruments": []
+  },
+  {
+   "underlying": "GME",
+   "expiry": 1796850000,
+   "index_price": "24.182999999999999829469743407",
+   "instruments": []
+  },
+  {
+   "underlying": "GOLD",
+   "expiry": 1796850000,
+   "index_price": "3756.5",
+   "instruments": []
+  },
+  {
+   "underlying": "GOOGL",
+   "expiry": 1796850000,
+   "index_price": "282.37999999999999545252649105",
+   "instruments": []
+  },
+  {
+   "underlying": "HIMS",
+   "expiry": 1796850000,
+   "index_price": "14.109999999999999431565811388",
+   "instruments": []
+  },
+  {
+   "underlying": "HOOD",
+   "expiry": 1796850000,
+   "index_price": "68.40000000000000568434188606",
+   "instruments": []
+  },
+  {
+   "underlying": "IBM",
+   "expiry": 1796850000,
+   "index_price": "284.25",
+   "instruments": []
+  },
+  {
+   "underlying": "INTC",
+   "expiry": 1796850000,
+   "index_price": "54.100000000000001421085471505",
+   "instruments": []
+  },
+  {
+   "underlying": "LITE",
+   "expiry": 1796850000,
+   "index_price": "542.4099999999999681676854378",
+   "instruments": []
+  },
+  {
+   "underlying": "LLY",
+   "expiry": 1796850000,
+   "index_price": "1424.5999999999999090505298222",
+   "instruments": []
+  },
+  {
+   "underlying": "META",
+   "expiry": 1796850000,
+   "index_price": "652.5700000000000500222085973",
+   "instruments": []
+  },
+  {
+   "underlying": "MRNA",
+   "expiry": 1796850000,
+   "index_price": "251.229999999999989768184605",
+   "instruments": []
+  },
+  {
+   "underlying": "MRVL",
+   "expiry": 1796850000,
+   "index_price": "143.44999999999998863131622778",
+   "instruments": []
+  },
+  {
+   "underlying": "MSFT",
+   "expiry": 1796850000,
+   "index_price": "470.3500000000000227373675442",
+   "instruments": []
+  },
+  {
+   "underlying": "MSTR",
+   "expiry": 1796850000,
+   "index_price": "63.734999999999999431565811375",
+   "instruments": []
+  },
+  {
+   "underlying": "MU",
+   "expiry": 1796850000,
+   "index_price": "651.7000000000000454747350885",
+   "instruments": []
+  },
+  {
+   "underlying": "NBIS",
+   "expiry": 1796850000,
+   "index_price": "90.125",
+   "instruments": []
+  },
+  {
+   "underlying": "NFLX",
+   "expiry": 1796850000,
+   "index_price": "59.22999999999999687361196264",
+   "instruments": []
+  },
+  {
+   "underlying": "NOW",
+   "expiry": 1796850000,
+   "index_price": "85.07500000000000284217094301",
+   "instruments": []
+  },
+  {
+   "underlying": "NVDA",
+   "expiry": 1796850000,
+   "index_price": "128.8400000000000034106051316",
+   "instruments": []
+  },
+  {
+   "underlying": "ORCL",
+   "expiry": 1796850000,
+   "index_price": "95.24800000000000466116034656",
+   "instruments": []
+  },
+  {
+   "underlying": "PLTR",
+   "expiry": 1796850000,
+   "index_price": "181.58000000000001250555214932",
+   "instruments": []
+  },
+  {
+   "underlying": "QCOM",
+   "expiry": 1796850000,
+   "index_price": "154.66999999999998749444785058",
+   "instruments": []
+  },
+  {
+   "underlying": "RIVN",
+   "expiry": 1796850000,
+   "index_price": "11.810000000000000497379915026",
+   "instruments": []
+  },
+  {
+   "underlying": "RKLB",
+   "expiry": 1796850000,
+   "index_price": "56.280000000000001136868377205",
+   "instruments": []
+  },
+  {
+   "underlying": "SKHY",
+   "expiry": 1796850000,
+   "index_price": "126.65999999999999658939486831",
+   "instruments": []
+  },
+  {
+   "underlying": "SMH",
+   "expiry": 1796850000,
+   "index_price": "417.19999999999998863131622775",
+   "instruments": []
+  },
+  {
+   "underlying": "SNDK",
+   "expiry": 1796850000,
+   "index_price": "86.71999999999999886313162275",
+   "instruments": []
+  },
+  {
+   "underlying": "SOXL",
+   "expiry": 1796850000,
+   "index_price": "30.844999999999998863131622775",
+   "instruments": []
+  },
+  {
+   "underlying": "SP500",
+   "expiry": 1796850000,
+   "index_price": "7215.1000000000003637978807075",
+   "instruments": []
+  },
+  {
+   "underlying": "SPCX",
+   "expiry": 1796850000,
+   "index_price": "132.63999999999998635757947337",
+   "instruments": []
+  },
+  {
+   "underlying": "TSLA",
+   "expiry": 1796850000,
+   "index_price": "359.12000000000000454747350877",
+   "instruments": []
+  },
+  {
+   "underlying": "TSM",
+   "expiry": 1796850000,
+   "index_price": "338.19999999999998863131622775",
+   "instruments": []
+  },
+  {
+   "underlying": "WDC",
+   "expiry": 1796850000,
+   "index_price": "290.69999999999998863131622777",
+   "instruments": []
+  },
+  {
+   "underlying": "WTI",
+   "expiry": 1796850000,
+   "index_price": "81.81100000000000704858393871",
+   "instruments": []
+  },
+  {
+   "underlying": "XLE",
+   "expiry": 1796850000,
+   "index_price": "62.789999999999999147348717065",
+   "instruments": []
+  },
+  {
+   "underlying": "XYZ100",
+   "expiry": 1796850000,
+   "index_price": "26413",
+   "instruments": []
+  }
+ ]
+}
