@@ -330,7 +330,7 @@ export function loadConfig(): AppConfig {
     oliveUsdcRateApr: num('OLIVE_USDC_RATE_APR', 0),
     oliveVolOverrides,
     oliveSymbolMap: { ...DEFAULT_OLIVE_SYMBOL_MAP, ...jsonStringMap('OLIVE_SYMBOL_MAP') },
-    stockUnderlyings: list('STOCK_UNDERLYINGS', ['SPY', 'QQQ', 'TSLA', 'NVDA', 'META', 'GOOGL', 'AAPL', 'AMZN', 'MSFT', 'COIN', 'HOOD', 'CRCL', 'MU', 'SKHY', 'SPCX', 'EWY', 'PLTR', 'SNDK', 'DRAM', 'MSTR']),
+    stockUnderlyings: list('STOCK_UNDERLYINGS', ['SPY', 'QQQ', 'TSLA', 'NVDA', 'META', 'GOOGL', 'AAPL', 'AMZN', 'MSFT', 'COIN', 'HOOD', 'CRCL', 'MU', 'SKHY', 'SPCX', 'EWY', 'PLTR', 'SNDK', 'DRAM', 'MSTR', 'LLY']),
     oliveRateOverrides,
     olivePoolLiquidityUsd,
 
