@@ -17,12 +17,14 @@ import { HealthTracker, RateLimiter, fetchWithTimeout } from '../util';
  *  - GET /v1/markets/summary?market=ALL → bid/ask (USD per 1 coin),
  *    bid_size/ask_size (coin), mark_price, mark_iv (fraction),
  *    underlying_price (spot). One read shared by every underlying per cycle.
- *  - Crypto options expire 08:00 UTC; TradFi ones at 16:00 UTC (docs
- *    expiries-and-listing). Read: crypto BTC ETH SOL HYPE ZEC NEAR, equities
- *    META NVDA SPCX MU MSTR, and XAU gold for the app's XAUT row (flagged
- *    wrapper_basis: Paradex's gold oracle is not the XAUT token). All settle
- *    in USDC on a 30-min TWAP of Paradex's spot oracle (row 96). US500,
- *    US100 and CL are listed but not mapped (no app underlying).
+ *  - A market's expiry is its own `expiry_at`, not a fixed hour per family:
+ *    crypto 08:00 UTC; equities, ANT and US500/US100 moved from 16:00 to
+ *    21:00 UTC (18:00 on 2026-12-24) between 2026-11-22 and 2026-12-09, CL
+ *    19:30, XAU 18:30 (rows 96, 105). Read: crypto BTC ETH SOL HYPE ZEC NEAR,
+ *    equities META NVDA SPCX MU MSTR TSLA LLY ANT, indices US500 US100, CL for
+ *    the app's WTI row and XAU for its XAUT row (both flagged wrapper_basis:
+ *    Paradex's oracle is not Derive's assigned future / the XAUT token). All
+ *    settle in USDC on a 30-min TWAP of Paradex's spot oracle (row 96).
  *  - Empty side = "" (bid and size both blank). RFQ_ONLY markets have no book.
  */
 
@@ -30,17 +32,16 @@ export const PARADEX_BASE_URL = 'https://api.prod.paradex.trade/v1';
 export interface ParadexBase {
   /** Paradex base_currency / symbol prefix. */
   base: string;
-  /** Expiry time of day, UTC. */
-  expiryHourUtc: number;
   flags?: string[];
 }
-const crypto = (base: string): ParadexBase => ({ base, expiryHourUtc: 8 });
-const tradfi = (base: string, flags?: string[]): ParadexBase => ({ base, expiryHourUtc: 16, ...(flags ? { flags } : {}) });
+const b = (base: string, flags?: string[]): ParadexBase => ({ base, ...(flags ? { flags } : {}) });
 /** App underlying → Paradex option family. */
 export const PARADEX_BASES: Record<string, ParadexBase> = {
-  BTC: crypto('BTC'), ETH: crypto('ETH'), SOL: crypto('SOL'), HYPE: crypto('HYPE'), ZEC: crypto('ZEC'), NEAR: crypto('NEAR'),
-  META: tradfi('META'), NVDA: tradfi('NVDA'), SPCX: tradfi('SPCX'), MU: tradfi('MU'), MSTR: tradfi('MSTR'),
-  XAUT: tradfi('XAU', ['wrapper_basis']),
+  BTC: b('BTC'), ETH: b('ETH'), SOL: b('SOL'), HYPE: b('HYPE'), ZEC: b('ZEC'), NEAR: b('NEAR'),
+  META: b('META'), NVDA: b('NVDA'), SPCX: b('SPCX'), MU: b('MU'), MSTR: b('MSTR'), TSLA: b('TSLA'), LLY: b('LLY'), ANT: b('ANT'),
+  US500: b('US500'), US100: b('US100'),
+  WTI: b('CL', ['wrapper_basis']),
+  XAUT: b('XAU', ['wrapper_basis']),
 };
 const MARKETS_CACHE_TTL_MS = 10 * 60_000;
 /** The ALL summary is one budgeted read; underlyings in the same cycle share it. */
@@ -69,8 +70,9 @@ export function parseParadexMarket(m: RawMarket, underlying: string): OptionInst
   const strike = num(m.strike_price);
   const month = MONTHS.indexOf(n[3]!);
   if (expiryTs == null || strike == null || month < 0) return null;
-  // The name's date at the family's expiry hour must be the market's own expiry.
-  if (Date.UTC(2000 + Number(n[4]), month, Number(n[2]), spec.expiryHourUtc) !== expiryTs) return null;
+  // The name's date must be the market's own expiry date; the hour is whatever Paradex set (row 105).
+  const d = new Date(expiryTs);
+  if (d.getUTCFullYear() !== 2000 + Number(n[4]) || d.getUTCMonth() !== month || d.getUTCDate() !== Number(n[2])) return null;
   return {
     venue: 'paradex',
     instrumentId: m.symbol!,

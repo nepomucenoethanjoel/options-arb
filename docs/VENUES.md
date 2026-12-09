@@ -11,15 +11,15 @@ fraction. A quote with no price on a side has that side `null` (never 0).
 
 | Venue | Kind | Underlyings read | Settles | Headline? |
 |---|---|---|---|---|
-| Derive | order book | BTC ETH SOL ZEC HYPE XRP ADA PUMP VVV ANT NVDA XAUT (+ US500 US100 WTI listed, not mapped) | USDC | ✓ |
+| Derive | order book | BTC ETH SOL ZEC HYPE XRP ADA PUMP VVV ANT NVDA XAUT US500 US100 WTI | USDC | ✓ |
 | Olive | AMM, model vol | crypto + xStock wrappers + PAXG | USDC (puts) / coin (calls) | ✓ buy side only |
 | Coincall | order book | BTC ETH SOL SPY QQQ HYPE XRP XAUT DOGE AAVE WLFI BNB TRUMP | USDT | ✓ |
-| Hypercall | RFQ makers | BTC ETH AAPL META MSFT MU NVDA SPCX ANT | USDC | ✗ `single_maker` (maker-quote alerts only) |
+| Hypercall | RFQ makers | BTC ETH AAPL META MSFT MU NVDA SPCX ANT LLY MSTR · SP500→US500, XYZ100→US100 | USDC | ✗ `single_maker` (maker-quote alerts only) |
 | Callput | vault, keeper-filled | BTC ETH + synthetic stocks | USDC / coin | ✗ `indicative_quote`, `spread_only` |
 | Deribit | order book | BTC ETH SOL | coin (BTC/ETH), USDC (SOL) | ✓ |
 | OKX | order book | BTC ETH (coin-margined), SOL HYPE gold (USD-margined) | coin / USD | ✓ (gold: `wrapper_basis`) |
 | Gate | order book | BTC ETH SOL (+ alts listed) | USDT | ✓ |
-| Paradex | order book | BTC ETH SOL HYPE ZEC NEAR (08:00) · META NVDA SPCX MU MSTR gold (16:00 UTC) | USDC | ✓ (gold: `wrapper_basis`) |
+| Paradex | order book | BTC ETH SOL HYPE ZEC NEAR (08:00) · META NVDA SPCX MU MSTR TSLA LLY ANT US500 US100 (21:00) · CL→WTI (19:30) · gold (18:30 UTC) | USDC | ✓ (CL, gold: `wrapper_basis`) |
 | Aevo | order book | BTC ETH SOL HYPE | USDC | ✓ |
 | Bybit, Binance | — | deferred (geo-block the US host) | — | — |
 
@@ -44,6 +44,9 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
   - **US500 / US100: 15:00 CT (16:00 ET)** on the **30-second VWAP of the
     assigned S&P 500 / Nasdaq-100 future** — the cash indices are display only.
   - NVDA: 15:00 CT, 2-min spot TWAP. WTI: 13:30 CT, 2-min futures VWAP.
+  - **US500 / US100 / WTI quotes carry `wrapper_basis` (row 105):** they're priced off the assigned
+    future (US500 Dec-18 forward 7296.8 vs the 7224 index and Hypercall's ~7230), so a cross against
+    a spot-settled venue (Hypercall, Paradex) is a futures-basis position, not an arbitrage.
   - RWA markets trade 23/5 (Sun 17:00 ET → Fri 16:00 ET); no weekend,
     holiday or early-close expiries; forward and vols frozen while closed.
 - **ANT (Anthropic, Nasdaq since 2026-11-19; row 102):** listed ~2026-11-22, expiries 21:00 UTC
@@ -121,6 +124,9 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
   These pairs reach the **maker-quote alert lane** instead (row 82).
 - **Fees (row 38):** 0% today; modelled at the published 5 bp taker + 1.5 bp settlement.
 - **Expiry:** crypto 08:00 UTC; stocks 21:00 UTC.
+- **Index symbols (row 105):** the app's US500 / US100 rows read Hypercall's `SP500` / `XYZ100`
+  (Hyperliquid xyz oracles; 7219.2 / 26452 vs Derive 7219.3 / 26455 and Paradex 7219.4 / 26454 on
+  2026-12-09). Hypercall's WTI expires 21:00, Derive's 19:30, so they never match.
 - **Contracts (row 103):** Mainnet Alpha, operator-controlled. A 2-of-3 Safe (plain-wallet signers)
   drives a 30-second timelock that can upgrade the exchange and every user account at once; a single
   operator key sequences all trading; no audit published. Treat balances there as custodial. The
@@ -195,10 +201,13 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 ## Paradex
 
 - **Read:** public REST markets + `/markets/summary?market=ALL` (rows 65–68, 96).
-- **TradFi (row 96):** equities META NVDA SPCX MU MSTR and XAU gold (→ the
-  XAUT row, `wrapper_basis`) expire **16:00 UTC**; US500/US100/CL listed, not
-  mapped. Settles on a 30-min TWAP of Paradex's oracle (a weighted median of
-  Pyth, Stork and exchange perps); equities trade 24/5, books are empty at weekends.
+- **TradFi (rows 96, 105):** equities META NVDA SPCX MU MSTR TSLA LLY, ANT, US500 and US100
+  expire **21:00 UTC** (18:00 on the 2026-12-24 early close) — moved from 16:00 between
+  2026-11-22 and 2026-12-09, already-listed contracts included, so the adapter takes each
+  market's own `expiry_at`. CL oil (→ the app's WTI row, 19:30 UTC like Derive's WTI) and
+  XAU gold (→ the XAUT row, 18:30 UTC) carry `wrapper_basis`. Settles on a 30-min TWAP of
+  Paradex's oracle (a weighted median of Pyth, Stork and exchange perps); equities trade
+  24/5; books were empty at weekends and in US pre-market.
 - **Fees (row 66):** retail 0%; modelled at the Pro/API 0.01% taker capped at
   12.5% + 0.0075% settlement on ITM legs.
 - **Settles:** USDC, 30-min TWAP of the Paradex spot oracle ending at expiry.

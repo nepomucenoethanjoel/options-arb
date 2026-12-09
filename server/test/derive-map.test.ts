@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { expiryDateToTs, mapDeriveTicker, parseDeriveInstrumentName, DeriveAdapter } from '../src/adapters/derive';
+import { DERIVE_FUTURE_SETTLED, expiryDateToTs, mapDeriveTicker, parseDeriveInstrumentName, DeriveAdapter } from '../src/adapters/derive';
 
 describe('parseDeriveInstrumentName', () => {
   it('parses a standard option name', () => {
@@ -100,5 +100,21 @@ describe('DeriveAdapter.getInstruments', () => {
   it('other errors still throw', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ error: { message: 'Rate limit exceeded' } }) })));
     await expect(new DeriveAdapter({ baseUrl: 'https://x', legacyUrl: 'https://y', bookSource: 'v3' }).getInstruments('BTC')).rejects.toThrow('Rate limit');
+  });
+});
+
+describe('Derive future-settled products (rows 95, 105)', () => {
+  // US500 Dec-18 7250-C as read 2026-12-09 07:31 UTC: index 7224.1, Derive forward 7296.8 (assigned future).
+  const raw = { t: 1796801491000, b: '127.0', B: '1', a: '130.6', A: '1', I: '7224.1', option_pricing: { m: '128.8', i: '0.226', f: '7296.8' } };
+
+  it('US500, US100 and WTI quotes carry wrapper_basis; spot-settled products do not', () => {
+    expect([...DERIVE_FUTURE_SETTLED].sort()).toEqual(['US100', 'US500', 'WTI']);
+    const q = mapDeriveTicker('US500-20261218-7250-C', raw as never, 'derive:v3-rest');
+    expect(q.flags).toEqual(['wrapper_basis']);
+    expect(q.forward).toBe(7296.8);
+    expect(q.indexPrice).toBe(7224.1);
+    expect(mapDeriveTicker('WTI-20261218-82-P', raw as never, 'derive:v3-rest').flags).toEqual(['wrapper_basis']);
+    expect(mapDeriveTicker('ANT-20261218-120-C', raw as never, 'derive:v3-rest').flags).toBeUndefined();
+    expect(mapDeriveTicker('NVDA-20261218-130-C', raw as never, 'derive:v3-rest').flags).toBeUndefined();
   });
 });

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HypercallAdapter, mapHypercallSummary } from '../src/adapters/hypercall';
+import { HYPERCALL_SYMBOLS, HypercallAdapter, mapHypercallSummary } from '../src/adapters/hypercall';
 
 /** Trimmed real options-summary (ETH, include_rfq_provider_quotes=true) captured 2026-10-28. */
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/hypercall-eth.json', import.meta.url), 'utf8'));
@@ -99,5 +99,34 @@ describe('HypercallAdapter.getChain', () => {
     const a = new HypercallAdapter('https://x');
     await a.getChain('TSLA');
     expect(urls.some((u) => u.includes('options-summary?currency=TSLA'))).toBe(true);
+  });
+});
+
+/** SP500 Dec-18 7200 strike captured 2026-12-09 ~07:20 UTC (maker wallet replaced) — row 105. */
+const sp500 = JSON.parse(readFileSync(new URL('./fixtures/hypercall-sp500.json', import.meta.url), 'utf8'));
+
+describe('Hypercall index symbols', () => {
+  it("SP500 maps to the app's US500 row at 21:00 UTC; the venue's own symbol stays the instrument id", () => {
+    expect(HYPERCALL_SYMBOLS).toEqual({ US500: 'SP500', US100: 'XYZ100' });
+    const { instrument, quote } = mapHypercallSummary(sp500.result[0], 'US500')!;
+    expect(instrument).toEqual({ venue: 'hypercall', instrumentId: 'SP500-20261218-7200-C', underlying: 'US500', expiryTs: Date.UTC(2026, 11, 18, 21), expiryDate: '20261218', strike: 7200, kind: 'call' });
+    expect(quote).toMatchObject({ bid: 103.578, indexPrice: 7219.4, flags: ['single_maker'] });
+    expect(quote.ask).toBeCloseTo(114.838, 9);
+    expect(mapHypercallSummary(sp500.result[0], 'SP500', 'US500')).toBeNull();
+  });
+
+  it('reads the venue symbol and labels rows with the app underlying', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(String(url));
+      return { ok: true, json: async () => (String(url).endsWith('/markets') ? { data: [{ underlying: 'SP500' }] } : { result: sp500.result }) };
+    }));
+    try {
+      const { instruments } = await new HypercallAdapter('https://x').getChain('US500');
+      expect(instruments.map((i) => i.underlying)).toEqual(['US500', 'US500']);
+      expect(urls.some((u) => u.includes('currency=SP500'))).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -137,6 +137,18 @@ what the data showed when it was checked.
 
 ## 5. Other venues
 
+- **Paradex's stock options went invisible (row 105).** Between 2026-11-22 and 2026-12-09 Paradex moved its TradFi expiries
+  (stocks, ANT, US500/US100) from 16:00 to 21:00 UTC — including contracts already listed — and the
+  adapter's fixed-hour check silently dropped all of them. Fixed: each market's own `expiry_at` is used.
+  This also brings ANT (a third venue beside Derive and Hypercall), US500/US100 (three venues, Hypercall as
+  `SP500`/`XYZ100`), LLY, TSLA and Derive-WTI ↔ Paradex-CL (both 19:30 UTC). Open: whether Paradex's
+  TradFi books quote at all in US hours — they were empty at every capture so far.
+- **A $43 "edge" that is futures basis (row 105).** US500 Dec-18 7250-C: Derive bid 127 vs Hypercall ask
+  84 looks like ANT again, but Derive prices US500 off its assigned future (forward 7296.8) and Hypercall
+  off the spot oracle (parity forward ~7230): Derive calls are rich and puts cheap by the same ~67 points.
+  Derive US500/US100/WTI quotes now carry `wrapper_basis`; check forwards (parity) before trusting any
+  cross between a futures-settled and a spot-settled product.
+
 - **Derive (row 95):** US500/US100 options settle on the 30-s VWAP of the
   assigned **future** at 16:00 ET, not the cash index; NVDA on a 2-min spot
   TWAP. Its RWA markets trade 23/5.
