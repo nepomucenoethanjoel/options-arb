@@ -101,7 +101,9 @@ health endpoint every 5 min: unreachable → restart + alert; degraded (the
 server rollup in `/api/health` `status`/`reasons`: venue not ok, cycle stale,
 realtime stream not live >2 min, frozen market file) → alert, and if still
 degraded on the next run → one restart per episode; recovery → alert. Only on
-state change, so no spam. Install on the box:
+state change, so no spam. "Unreachable" means no answer within 10 s, so `/api/health` must stay
+free of database reads: a cold `COUNT(*)` over the signals table there froze the server past 10 s
+and drove 15-25 restarts a day until 2026-12-09. Install on the box:
 
 ```bash
 install -m 755 /opt/options-arb/deploy/options-arb-watchdog.sh /usr/local/bin/
