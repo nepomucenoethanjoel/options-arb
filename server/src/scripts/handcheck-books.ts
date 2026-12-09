@@ -60,8 +60,9 @@ async function coincallRaw(underlying: string, symbol: string): Promise<RawQuote
   return { bid, bidSize: bid != null ? n(o.bidSize) : null, ask, askSize: ask != null ? n(o.askSize) : null, mark: n(o.markPrice), index: pos(o.underlyingPrice) };
 }
 
-async function hypercallRaw(underlying: string, name: string): Promise<RawQuote> {
-  const res = await fetch(`https://api.hypercall.xyz/options-summary?currency=${underlying}&kind=option&include_rfq_provider_quotes=true`);
+async function hypercallRaw(name: string): Promise<RawQuote> {
+  // The venue's own symbol (SP500 for the app's US500 row) is the instrument id's prefix.
+  const res = await fetch(`https://api.hypercall.xyz/options-summary?currency=${name.split('-')[0]}&kind=option&include_rfq_provider_quotes=true`);
   const body = (await res.json()) as { result?: any[] };
   const o = (body.result ?? []).find((x) => x.instrument_name === name);
   if (!o) throw new Error(`Hypercall ${name} not found`);
@@ -228,7 +229,7 @@ async function main() {
       : v === 'coincall'
         ? coincallRaw(row.underlying, row.legs.coincall.instrumentId)
         : v === 'hypercall'
-          ? hypercallRaw(row.underlying, row.legs.hypercall.instrumentId)
+          ? hypercallRaw(row.legs.hypercall.instrumentId)
           : v === 'callput'
             ? callputRaw(row.underlying, row.legs.callput.instrumentId)
             : v === 'okx'

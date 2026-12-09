@@ -19,10 +19,12 @@ describe('Paradex markets', () => {
     expect(parseParadexMarket(m, 'ETH')).toBeNull();
   });
 
-  it('skips TradFi expiries (16:00 UTC), perpetual options and RFQ-only markets', () => {
+  it('skips unmapped bases, an expiry on another date than the name, perpetual options and RFQ-only markets', () => {
     const m = markets.find((x: { symbol: string }) => x.symbol === 'BTC-USD-7NOV26-76000-C');
     expect(parseParadexMarket({ ...m, symbol: 'XAU-USD-7NOV26-4000-C', base_currency: 'XAU', expiry_at: Date.UTC(2026, 10, 7, 16) }, 'XAU')).toBeNull();
-    expect(parseParadexMarket({ ...m, expiry_at: Date.UTC(2026, 10, 7, 16) }, 'BTC')).toBeNull();
+    expect(parseParadexMarket({ ...m, expiry_at: Date.UTC(2026, 10, 8, 8) }, 'BTC')).toBeNull();
+    // The hour is Paradex's own (row 105): the same date at another hour is that market's expiry.
+    expect(parseParadexMarket({ ...m, expiry_at: Date.UTC(2026, 10, 7, 16) }, 'BTC')).toMatchObject({ expiryTs: Date.UTC(2026, 10, 7, 16) });
     expect(parseParadexMarket({ ...m, funding_period_hours: 8 }, 'BTC')).toBeNull();
     expect(parseParadexMarket({ ...m, trading_mode: 'RFQ_ONLY' }, 'BTC')).toBeNull();
   });
@@ -53,7 +55,7 @@ describe('Paradex chain mapping (live fixture)', () => {
 describe('ParadexAdapter.getChain', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('one ALL-summary read serves every underlying in the same cycle; TradFi bases are not read', async () => {
+  it('one ALL-summary read serves every underlying in the same cycle; unmapped bases are not read', async () => {
     const fetchMock = vi.fn(async (url: string) => ({ ok: true, json: async () => (String(url).includes('/summary') ? fixture.summary : fixture.markets) }));
     vi.stubGlobal('fetch', fetchMock);
     const a = new ParadexAdapter('https://x');
@@ -79,19 +81,18 @@ describe('Paradex fee model', () => {
 const tradfi = JSON.parse(readFileSync(new URL('./fixtures/paradex-tradfi.json', import.meta.url), 'utf8'));
 const DEC11_16 = Date.UTC(2026, 11, 11, 16);
 
-describe('Paradex TradFi options (equities, gold) — 16:00 UTC', () => {
+describe('Paradex TradFi options (equities, gold) — listed at 16:00 UTC on 2026-11-22', () => {
   const tm = tradfi.markets.results;
   const find = (sym: string) => tm.find((x: { symbol: string }) => x.symbol === sym);
 
   it('parses equity options at their 16:00 UTC expiry; MSTR too', () => {
     expect(parseParadexMarket(find('META-USD-11DEC26-470-C'), 'META')).toMatchObject({ underlying: 'META', expiryTs: DEC11_16, expiryDate: '20261211', strike: 470, kind: 'call' });
     expect(parseParadexMarket(find('MSTR-USD-11DEC26-100-P'), 'MSTR')).toMatchObject({ underlying: 'MSTR', strike: 100, kind: 'put' });
-    // A TradFi base at the crypto hour, or a crypto base at 16:00, is not its listing.
-    expect(parseParadexMarket({ ...find('META-USD-11DEC26-470-C'), expiry_at: Date.UTC(2026, 11, 11, 8) }, 'META')).toBeNull();
+    expect(parseParadexMarket({ ...find('META-USD-11DEC26-470-C'), expiry_at: Date.UTC(2026, 11, 12, 16) }, 'META')).toBeNull();
   });
 
   it("XAU gold maps to the app's XAUT row and carries wrapper_basis", () => {
-    expect(PARADEX_BASES.XAUT).toMatchObject({ base: 'XAU', expiryHourUtc: 16, flags: ['wrapper_basis'] });
+    expect(PARADEX_BASES.XAUT).toEqual({ base: 'XAU', flags: ['wrapper_basis'] });
     expect(parseParadexMarket(find('XAU-USD-11DEC26-3100-C'), 'XAUT')).toMatchObject({ underlying: 'XAUT', instrumentId: 'XAU-USD-11DEC26-3100-C' });
     const { quotes } = mapParadexChain(tm, tradfi.summary.results, 'XAUT', 0);
     expect(quotes).toHaveLength(2);
@@ -104,5 +105,40 @@ describe('Paradex TradFi options (equities, gold) — 16:00 UTC', () => {
     expect(c).toMatchObject({ bid: null, bidSize: null, ask: null, askSize: null, indexPrice: 574.08 });
     expect(c.mark).toBeCloseTo(109.16586799, 6);
     expect(c.flags).toBeUndefined();
+  });
+});
+
+/** Trimmed real responses captured 2026-12-09 ~07:20 UTC (US pre-market: books empty) — row 105. */
+const dec9 = JSON.parse(readFileSync(new URL('./fixtures/paradex-tradfi-2026-12-09.json', import.meta.url), 'utf8'));
+
+describe('Paradex TradFi options — 21:00 UTC since December (row 105)', () => {
+  const tm = dec9.markets.results;
+  const find = (sym: string) => tm.find((x: { symbol: string }) => x.symbol === sym);
+  const DEC18_21 = Date.UTC(2026, 11, 18, 21);
+
+  it('equities, ANT and US500 expire 21:00 UTC — the same instant as Derive and Hypercall', () => {
+    expect(parseParadexMarket(find('ANT-USD-18DEC26-120-C'), 'ANT')).toEqual({
+      venue: 'paradex', instrumentId: 'ANT-USD-18DEC26-120-C', underlying: 'ANT', expiryTs: DEC18_21, expiryDate: '20261218', strike: 120, kind: 'call',
+    });
+    for (const [sym, u] of [['US500-USD-18DEC26-7200-C', 'US500'], ['TSLA-USD-18DEC26-360-C', 'TSLA'], ['LLY-USD-18DEC26-1400-P', 'LLY'], ['NVDA-USD-18DEC26-130-C', 'NVDA']]) {
+      expect(parseParadexMarket(find(sym), u)).toMatchObject({ underlying: u, expiryTs: DEC18_21 });
+    }
+  });
+
+  it('the Christmas Eve early close expires 18:00 UTC', () => {
+    expect(parseParadexMarket(find('ANT-USD-24DEC26-120-C'), 'ANT')).toMatchObject({ expiryTs: Date.UTC(2026, 11, 24, 18), expiryDate: '20261224' });
+  });
+
+  it("CL oil maps to the app's WTI row at 19:30 UTC (Derive's WTI expiry) and carries wrapper_basis", () => {
+    expect(parseParadexMarket(find('CL-USD-18DEC26-82-C'), 'WTI')).toMatchObject({ underlying: 'WTI', expiryTs: Date.UTC(2026, 11, 18, 19, 30), strike: 82 });
+    const { quotes } = mapParadexChain(tm, dec9.summary.results, 'WTI', 0);
+    expect(quotes).toHaveLength(1);
+    expect(quotes[0]!.flags).toEqual(['wrapper_basis']);
+  });
+
+  it('pre-market the books are empty: marks and underlying only', () => {
+    const { quotes } = mapParadexChain(tm, dec9.summary.results, 'ANT', 0);
+    expect(quotes).toHaveLength(3);
+    expect(quotes.every((q) => q.bid == null && q.ask == null && q.mark != null && q.indexPrice != null)).toBe(true);
   });
 });

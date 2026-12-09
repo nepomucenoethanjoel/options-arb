@@ -119,9 +119,18 @@ export function expiryDateToTs(expiryDate: string): number {
   return Date.UTC(y, mo - 1, d, 8, 0, 0);
 }
 
+/**
+ * Derive products that settle on an assigned future, not the spot index other venues settle on
+ * (row 95): their forward carries that future's basis — US500 Dec-18 priced off 7296.8 while
+ * Hypercall's parity forward was ~7230 (row 105) — so a cross against a spot-settled venue is a
+ * basis position, not an arbitrage.
+ */
+export const DERIVE_FUTURE_SETTLED: ReadonlySet<string> = new Set(['US500', 'US100', 'WTI']);
+
 /** Map an abbreviated slim ticker into the normalized OptionQuote shape. */
 export function mapDeriveTicker(instrumentName: string, raw: RawTickerSlim, source: string): OptionQuote {
   const op = raw.option_pricing ?? {};
+  const futureSettled = DERIVE_FUTURE_SETTLED.has(instrumentName.split('-')[0]!);
   // Zero prices/sizes mean "no quote" (seen on v3's zeroed books), not a real 0.
   return {
     venue: 'derive',
@@ -146,6 +155,7 @@ export function mapDeriveTicker(instrumentName: string, raw: RawTickerSlim, sour
     discountFactor: toNum(op.df),
     openInterest: toNum(raw.stats?.oi),
     source,
+    ...(futureSettled ? { flags: ['wrapper_basis'] } : {}),
   };
 }
 

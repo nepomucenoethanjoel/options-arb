@@ -32,6 +32,8 @@ import { HealthTracker, RateLimiter, fetchWithTimeout } from '../util';
 export const HYPERCALL_BASE_URL = 'https://api.hypercall.xyz';
 const HYPERCALL_LISTING_TTL_MS = 10 * 60_000;
 const NAME_RE = /^([A-Z0-9]+)-(\d{8})-([\d.]+)-([CP])$/;
+/** App underlying → Hypercall symbol where they differ (indices on Hyperliquid's xyz oracles; row 105). */
+export const HYPERCALL_SYMBOLS: Record<string, string> = { US500: 'SP500', US100: 'XYZ100' };
 
 interface RfqQuote {
   wallet?: string;
@@ -66,10 +68,11 @@ const pos = (v: unknown): number | null => {
 export function mapHypercallSummary(
   raw: RawSummary,
   underlying: string,
+  symbol: string = HYPERCALL_SYMBOLS[underlying] ?? underlying,
 ): { instrument: OptionInstrument; quote: OptionQuote } | null {
   const m = raw.instrument_name ? NAME_RE.exec(raw.instrument_name) : null;
   const expiryTs = num(raw.expiration_timestamp);
-  if (!m || m[1] !== underlying || expiryTs == null) return null;
+  if (!m || m[1] !== symbol || expiryTs == null) return null;
   const instrument: OptionInstrument = {
     venue: 'hypercall',
     instrumentId: raw.instrument_name!,
@@ -166,15 +169,16 @@ export class HypercallAdapter implements OptionsVenueAdapter {
   }
 
   async getChain(underlying: string): Promise<{ instruments: OptionInstrument[]; quotes: OptionQuote[] }> {
+    const symbol = HYPERCALL_SYMBOLS[underlying] ?? underlying;
     try {
       const listed = await this.listedUnderlyings();
-      if (listed && !listed.has(underlying)) {
+      if (listed && !listed.has(symbol)) {
         this.health.ok();
         return { instruments: [], quotes: [] };
       }
       await this.limiter.acquire();
       const res = await fetchWithTimeout(
-        `${this.baseUrl}/options-summary?currency=${encodeURIComponent(underlying)}&kind=option&include_rfq_provider_quotes=true`,
+        `${this.baseUrl}/options-summary?currency=${encodeURIComponent(symbol)}&kind=option&include_rfq_provider_quotes=true`,
         { headers: { Accept: 'application/json', 'Accept-Encoding': 'gzip' } },
       );
       if (!res.ok) throw new Error(`Hypercall options-summary ${underlying}: HTTP ${res.status}`);
@@ -183,7 +187,7 @@ export class HypercallAdapter implements OptionsVenueAdapter {
       const instruments: OptionInstrument[] = [];
       const quotes: OptionQuote[] = [];
       for (const raw of body.result) {
-        const mapped = mapHypercallSummary(raw, underlying);
+        const mapped = mapHypercallSummary(raw, underlying, symbol);
         if (!mapped) continue;
         instruments.push(mapped.instrument);
         quotes.push(mapped.quote);
@@ -201,8 +205,9 @@ export class HypercallAdapter implements OptionsVenueAdapter {
   }
 
   async getTicker(instrumentId: string): Promise<OptionQuote | null> {
-    const underlying = NAME_RE.exec(instrumentId)?.[1];
-    if (!underlying) return null;
+    const symbol = NAME_RE.exec(instrumentId)?.[1];
+    if (!symbol) return null;
+    const underlying = Object.keys(HYPERCALL_SYMBOLS).find((u) => HYPERCALL_SYMBOLS[u] === symbol) ?? symbol;
     return (await this.getChain(underlying)).quotes.find((q) => q.instrumentId === instrumentId) ?? null;
   }
 

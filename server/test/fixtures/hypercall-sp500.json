@@ -1,0 +1,104 @@
+{
+ "capturedAt": "2026-12-09T07:28:28.252Z",
+ "note": "GET /options-summary?currency=SP500&kind=option&include_rfq_provider_quotes=true, trimmed to the Dec-18 7200 strike; maker wallet replaced by a placeholder",
+ "result": [
+  {
+   "instrument_id": 189127,
+   "instrument_name": "SP500-20261218-7200-C",
+   "option_token_address": "0x06cc2ca447813cf84094cfb9add7fe2ff8c38234",
+   "expiration_timestamp": 1797627600000,
+   "bid_price": 0,
+   "ask_price": 0,
+   "indicative_bid_price": 103.578,
+   "indicative_ask_price": 114.838,
+   "indicative_bid_size": 18.088555,
+   "indicative_ask_size": 18.088555,
+   "rfq_provider_quotes": [
+    {
+     "wallet": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "bid_price": "103.578",
+     "ask_price": "114.83800000000001",
+     "max_bid_size": "18.088555",
+     "max_ask_size": "18.088555",
+     "updated_at": 1796801317773
+    }
+   ],
+   "mark_price": 109.208,
+   "theoretical_price": 113.70503533297779,
+   "mark_iv": 0.20279845199625723,
+   "ask_iv": 0.20526139950771627,
+   "bid_iv": 0.18074876451984645,
+   "underlying_price": 7219.4,
+   "underlying_index": "SP500_USD",
+   "open_interest": 0,
+   "volume": 0,
+   "volume_usd": 0,
+   "high": null,
+   "low": null,
+   "last": 109.208,
+   "price_change": -17.621287398992443,
+   "interest_rate": 0,
+   "estimated_delivery_price": 7219.4,
+   "creation_timestamp": 1796801281485,
+   "base_currency": "SP500",
+   "quote_currency": "USD",
+   "mid_price": 109.208,
+   "greeks": {
+    "delta": 0.5675804181565206,
+    "gamma": 0.001657570400803868,
+    "vega": 4.599390457881247,
+    "theta": -5.317154905166762,
+    "rho": 1.0445179360843304
+   }
+  },
+  {
+   "instrument_id": 189128,
+   "instrument_name": "SP500-20261218-7200-P",
+   "option_token_address": "0xddfe94defbfd4c7df203ce5bf72274e8f97ac457",
+   "expiration_timestamp": 1797627600000,
+   "bid_price": 0,
+   "ask_price": 0,
+   "indicative_bid_price": 81.551,
+   "indicative_ask_price": 85.169,
+   "indicative_bid_size": 23.992385,
+   "indicative_ask_size": 23.992385,
+   "rfq_provider_quotes": [
+    {
+     "wallet": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "bid_price": "81.551",
+     "ask_price": "85.169",
+     "max_bid_size": "23.992385",
+     "max_ask_size": "23.992385",
+     "updated_at": 1796801317773
+    }
+   ],
+   "mark_price": 83.36,
+   "theoretical_price": 77.3106194200709,
+   "mark_iv": 0.20279845199625723,
+   "ask_iv": 0.21986866509904762,
+   "bid_iv": 0.212013210525419,
+   "underlying_price": 7219.4,
+   "underlying_index": "SP500_USD",
+   "open_interest": 0,
+   "volume": 0,
+   "volume_usd": 0,
+   "high": null,
+   "low": null,
+   "last": 83.36,
+   "price_change": -9.02127554788874,
+   "interest_rate": 0,
+   "estimated_delivery_price": 7219.4,
+   "creation_timestamp": 1796801281485,
+   "base_currency": "SP500",
+   "quote_currency": "USD",
+   "mid_price": 83.36,
+   "greeks": {
+    "delta": -0.4324195818434794,
+    "gamma": 0.001657570400803868,
+    "vega": 4.599390457881247,
+    "theta": -4.528939764557157,
+    "rho": -0.8387060236497169
+   }
+  }
+ ]
+}
