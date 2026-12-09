@@ -351,7 +351,10 @@ export class OliveAdapter implements OptionsVenueAdapter {
     }
 
     this.stateCache.set(underlying, { ts: Date.now(), state });
-    this.lastDetail = caveats.join(', ') || null;
+    // An underlying Olive doesn't list (no market file, no vol-oracle account) is not an Olive data gap:
+    // it must not set the health detail, or whichever such underlying a cycle prices last marks Olive stale.
+    const unlisted = file == null && volResult != null && volResult.vol == null && volResult.reason === 'no_account';
+    if (!unlisted) this.lastDetail = caveats.join(', ') || null;
     return state;
   }
 
