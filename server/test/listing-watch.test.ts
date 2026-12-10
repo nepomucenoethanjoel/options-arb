@@ -14,6 +14,7 @@ import {
   venuesByExpiry,
   type ListingVenue,
 } from '../src/listingWatch';
+import { feeModels } from '../src/signals/fees';
 
 const fixture = (v: ListingVenue) => JSON.parse(readFileSync(join(__dirname, 'fixtures', `listings-${v}.json`), 'utf8'));
 
@@ -92,22 +93,41 @@ function antRows(over: { hypercallFlags?: string[]; derive?: Partial<OptionQuote
 
 const OPTS = { maxLogMoneyness: 0.25, staleMs: 120_000, exclude: ['olive'] as Venue[] };
 const T = { minStrikes: 3, minVolGap: 0.15, minCrossPct: 0.15 };
+const FEES = feeModels({ deriveTakerFeeBps: 3, oliveFeeNotionalBps: 5, oliveFeePremiumPct: 10, solanaFeeUsdc: 0.05 });
+// Per contract at spot 113.35: Derive taker min(3 bp × 113.35, 12.5% × premium) = 0.034005 on these premiums;
+// Hypercall 6.5 bp × 113.35 = 0.0736775. Derive also charges $0.50 per order.
+const DERIVE_FEE = 113.35 * 0.0003;
+const HC_FEE = 113.35 * 0.00065;
+const net = (cross: number, size: number) => size * (cross - DERIVE_FEE - HC_FEE) - 0.5;
 
 describe('expiryVolGaps', () => {
   it('flags the ANT package: Hypercall bids above Derive asks across the money, tens of vols apart', () => {
-    const gaps = expiryVolGaps(antRows(), NOW, OPTS);
+    const gaps = expiryVolGaps(antRows(), NOW, { ...OPTS, fees: FEES });
     const g = gaps.find((x) => x.buyVenue === 'derive' && x.sellVenue === 'hypercall')!;
     expect(g.crossing).toBe(5);
+    expect(g.crossingBeforeFees).toBe(5);
     expect(g.compared).toBe(5);
     expect(g.medianVolGap).toBeGreaterThan(0.4);
     expect(g.medianCrossPct).toBeCloseTo((5.13 - 2.43) / 2.43, 6); // crosses 131%, 191%, 36%, 67%, 111% → median is the 100P's
-    expect(g.sumCrossUsd).toBeCloseTo(3.62 + 2.75 + 4.16 + 4.16 + 2.7, 6);
     expect(g.minSize).toBe(4);
+    const p100 = g.contracts.find((c) => c.strike === 100)!;
+    expect(p100).toMatchObject({ pairKey: 'ANT-20261218-100-put', kind: 'put', ask: 2.43, askSize: 4, bid: 5.13, bidSize: 600, size: 4, paysAfterFees: true });
+    expect(p100.crossUsd).toBeCloseTo(2.7, 9);
+    expect(p100.netPerContractUsd).toBeCloseTo(2.7 - DERIVE_FEE - HC_FEE, 9);
+    expect(p100.netUsd).toBeCloseTo(net(2.7, 4), 9);
+    // Σ over the five at their shown sizes (Derive asks 101, 101, 88, 88, 4 vs Hypercall's 600), each less one $0.50 Derive order.
+    expect(g.sumNetUsd).toBeCloseTo(net(3.62, 101) + net(2.75, 101) + net(4.16, 88) + net(4.16, 88) + net(2.7, 4), 6);
+    expect(g.contracts.map((c) => c.strike)).toEqual([120, 110, 130, 140, 100]); // by dollars after fees: 88 × 4.05 > 101 × 3.51
     expect(g.flags).toEqual(['single_maker']);
     expect(passesVolGap(g, T)).toBe(true);
     // The reverse direction never crosses; the synthesized Olive leg is not a listing.
     expect(gaps.some((x) => x.buyVenue === 'hypercall' || x.buyVenue === 'olive' || x.sellVenue === 'olive')).toBe(false);
-    expect(formatVolGap(g)).toMatch(/^📐 VOL GAP — ANT 2026-12-18 21:00 UTC: buy Derive \/ sell Hypercall\n5\/5 near-money strikes cross/);
+    const text = formatVolGap(g);
+    expect(text).toMatch(/^📐 VOL GAP — ANT 2026-12-18 21:00 UTC: buy Derive \/ sell Hypercall\n5\/5 near-money strikes cross after fees · median \d+ vols, 111% of the ask · \$[\d.]+ after fees at the shown sizes · spot 113\.35 · flags: single_maker\n/);
+    const usd = (x: number, dp: number) => '$' + x.toFixed(dp);
+    expect(text).toContain(`• 130 C: buy 2.76 ×101 → sell 6.38 ×600 · +${usd(3.62 - DERIVE_FEE - HC_FEE, 3)}/ct after fees · ${usd(net(3.62, 101), 2)} for 101`);
+    expect(text).toContain(`• 100 P: buy 2.43 ×4 → sell 5.13 ×600 · +${usd(2.7 - DERIVE_FEE - HC_FEE, 3)}/ct after fees · ${usd(net(2.7, 4), 2)} for 4`);
+    expect(text).not.toContain('before fees');
   });
 
   it('ignores stale quotes, offset legs, far strikes and quotes that are not comparable', () => {
@@ -117,6 +137,22 @@ describe('expiryVolGaps', () => {
     expect(expiryVolGaps(offset, NOW, OPTS)).toEqual([]);
     const near = expiryVolGaps(antRows(), NOW, { ...OPTS, maxLogMoneyness: 0.1 })[0]!;
     expect(near.compared).toBe(2); // |ln(K/113.35)| ≤ 0.10: 120 (0.057) and 110 (−0.030); 100 (−0.125), 130, 140 are out
+  });
+
+  it('a strike that crosses only before fees is listed apart and does not count toward the thresholds', () => {
+    // The 2026-12-10 ANT notice: three strikes crossed, one by $0.007, under the fees, so only two counted.
+    const thin = antRows().map((r) => {
+      if (r.strike !== 140 && r.strike !== 130) return r;
+      const ask = r.legs.derive!.quote!.ask!;
+      return { ...r, legs: { ...r.legs, hypercall: { ...r.legs.hypercall!, quote: { ...r.legs.hypercall!.quote!, bid: ask + 0.007 } } } };
+    });
+    const g = expiryVolGaps(thin, NOW, { ...OPTS, fees: FEES }).find((x) => x.buyVenue === 'derive')!;
+    expect(g.crossingBeforeFees).toBe(5);
+    expect(g.crossing).toBe(3);
+    expect(g.contracts.slice(3).every((c) => !c.paysAfterFees && c.netPerContractUsd < 0)).toBe(true);
+    expect(g.minSize).toBe(4);
+    expect(formatVolGap(g)).toMatch(/\n3\/5 near-money strikes cross after fees[^\n]*\n(• [^\n]+\n){3}\(2 more cross only before fees\)$/);
+    expect(passesVolGap(g, { ...T, minStrikes: 4 })).toBe(false);
   });
 
   it('a small gap does not pass the thresholds', () => {
@@ -170,6 +206,16 @@ describe('ListingWatcher.observeCycle', () => {
     expect(sent2[0]).toMatch(/^📐 VOL GAP — ANT/);
     expect(await w.observeCycle(antRows(), NOW + 45_000, 120_000)).toEqual([]); // cooldown
     expect(w.snapshot().gaps[0]!.underlying).toBe('ANT');
+  });
+
+  it('prices the snapshot and the notice with the fee models the cycle passes in', async () => {
+    const notify = vi.fn(async () => true);
+    const { w } = watcher(notify, { sustainCycles: 1 });
+    const sent = await w.observeCycle(antRows(), NOW, 120_000, FEES); // first cycle: expiry baseline, gap passes at once
+    const g = w.snapshot().gaps.find((x) => x.buyVenue === 'derive')!;
+    expect(g.contracts.find((c) => c.strike === 100)!.netUsd).toBeCloseTo(net(2.7, 4), 9);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain(`• 100 P: buy 2.43 ×4 → sell 5.13 ×600 · +$${(2.7 - DERIVE_FEE - HC_FEE).toFixed(3)}/ct after fees`);
   });
 
   it('an undelivered notice is retried next cycle; a restart keeps the expiry snapshot', async () => {

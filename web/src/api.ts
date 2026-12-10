@@ -129,6 +129,56 @@ export function fetchEpisodeSummary(days: number): Promise<EpisodeSummaryRespons
   return getJson(`/api/episodes/summary?days=${days}`);
 }
 
+/** One contract in a vol gap (server/src/listingWatch.ts VolGapContract). */
+export interface VolGapContract {
+  pairKey: string;
+  strike: number;
+  kind: 'call' | 'put';
+  ask: number;
+  askSize: number | null;
+  bid: number;
+  bidSize: number | null;
+  ivAsk: number;
+  ivBid: number;
+  crossUsd: number;
+  netPerContractUsd: number;
+  size: number | null;
+  netUsd: number | null;
+  paysAfterFees: boolean;
+  flags: string[];
+}
+
+export interface VolGap {
+  key: string;
+  underlying: string;
+  expiryTs: number;
+  expiryDate: string;
+  buyVenue: Venue;
+  sellVenue: Venue;
+  compared: number;
+  crossing: number;
+  crossingBeforeFees: number;
+  medianVolGap: number;
+  medianCrossPct: number;
+  sumNetUsd: number;
+  minSize: number | null;
+  spot: number;
+  contracts: VolGapContract[];
+  flags: string[];
+}
+
+export interface ListingWatchResponse {
+  disabled?: boolean;
+  gaps?: VolGap[];
+  lastCycleAt?: number | null;
+  thresholds?: { minStrikes: number; minVolGap: number; minCrossPct: number };
+}
+
+/** all=true: every crossing (expiry, venue pair); otherwise only those passing the notice thresholds. */
+export function fetchListingWatch(all: boolean): Promise<ListingWatchResponse> {
+  return getJson(`/api/listing-watch${all ? '?all=1' : ''}`);
+}
+
 export function fetchParity(underlying: string): Promise<{ ts: number | null; parity: ParitySignal[] }> {
   return getJson(`/api/parity?underlying=${encodeURIComponent(underlying)}`);
 }

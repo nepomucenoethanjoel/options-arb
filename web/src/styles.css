@@ -225,3 +225,8 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
 .best-venue .tag { color: var(--warn); font-size: 11px; }
 .vol-compare td.num, .vol-compare th.num { text-align: right; }
 .parity td.num, .parity th.num { text-align: right; }
+
+.volgap { margin: 14px 0 18px; }
+.volgap h3 { margin: 0 0 2px; font-size: 15px; }
+.volgap p { margin: 0 0 8px; }
+.volgaps td.num, .volgaps th.num { text-align: right; }
