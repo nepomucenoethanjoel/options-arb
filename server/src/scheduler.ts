@@ -21,7 +21,7 @@ import { computeSignals, isPersistWorthy } from './signals/engine';
 import { effectivePrices } from './signals/bestVenue';
 import { surfaceFlags } from './signals/surfaceChecks';
 import { computeParity } from './signals/parity';
-import { feeModels } from './signals/fees';
+import { feeModels, type VenueFeeModel } from './signals/fees';
 import { withDeadline } from './util';
 import type { Storage } from './storage';
 import type { Alerter } from './alerts';
@@ -158,7 +158,9 @@ export class Orchestrator extends EventEmitter {
     /** Additional listed venues (whole-chain getChain), polled alongside Derive. */
     private readonly extraVenues: OptionsVenueAdapter[] = [],
     /** Listing & vol-gap watcher (row 104): fed each cycle's matched rows. */
-    private readonly listingWatch?: { observeCycle(rows: Iterable<MatchRow>, now: number, staleMs: number): Promise<string[]> },
+    private readonly listingWatch?: {
+      observeCycle(rows: Iterable<MatchRow>, now: number, staleMs: number, fees?: Partial<Record<Venue, VenueFeeModel>>): Promise<string[]>;
+    },
   ) {
     super();
     this.episodes = new EpisodeTracker(storage);
@@ -408,7 +410,7 @@ export class Orchestrator extends EventEmitter {
       if (this.alerter) void this.alerter.process(allSignals, this.fullRows);
       if (this.alerter) void this.sendPriceAlerts(spots);
       if (this.listingWatch) {
-        void this.listingWatch.observeCycle(allRows, now, this.staleQuoteMs()).catch((err) => {
+        void this.listingWatch.observeCycle(allRows, now, this.staleQuoteMs(), feeModels(this.feeConfig())).catch((err) => {
           console.warn('[scheduler] listing watch failed:', err instanceof Error ? err.message : err);
         });
       }

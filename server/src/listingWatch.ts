@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type { MatchRow, Venue } from '@options-arb/shared';
 import { impliedVol } from '@options-arb/shared';
+import type { VenueFeeModel } from './signals/fees';
 import { fetchWithTimeout } from './util';
 
 /**
@@ -149,6 +150,30 @@ export function venuesByExpiry(rows: Iterable<MatchRow>, exclude: readonly Venue
   return out;
 }
 
+/** One contract where the sell venue's bid is above the buy venue's ask. */
+export interface VolGapContract {
+  pairKey: string;
+  strike: number;
+  kind: 'call' | 'put';
+  ask: number;
+  askSize: number | null;
+  bid: number;
+  bidSize: number | null;
+  ivAsk: number;
+  ivBid: number;
+  /** bid − ask, per contract, before fees. */
+  crossUsd: number;
+  /** crossUsd less both venues' per-contract taker fees (signals/fees.ts). */
+  netPerContractUsd: number;
+  /** Smaller displayed size of the two sides (null when a venue shows none). */
+  size: number | null;
+  /** size × netPerContractUsd less both venues' per-order fees; null when size is unknown. */
+  netUsd: number | null;
+  /** Still positive after fees — per contract, and at the shown size when it is known. */
+  paysAfterFees: boolean;
+  flags: string[];
+}
+
 export interface VolGap {
   key: string;
   underlying: string;
@@ -158,17 +183,21 @@ export interface VolGap {
   sellVenue: Venue;
   /** Near-the-money strikes where both an ask (buy venue) and a bid (sell venue) exist. */
   compared: number;
-  /** …of which the sell venue's bid is above the buy venue's ask. */
+  /** …of which the sell venue's bid is above the buy venue's ask AFTER both venues' fees (what the thresholds count). */
   crossing: number;
-  /** Median over crossing strikes of IV(sell bid) − IV(buy ask), in vol points (0.25 = 25 vols). */
+  /** …of which it is above before fees. */
+  crossingBeforeFees: number;
+  /** Median of IV(sell bid) − IV(buy ask) over the contracts that pay after fees (all crossing ones when none do), vol points (0.25 = 25 vols). */
   medianVolGap: number;
-  /** Median over crossing strikes of (bid − ask) ÷ ask. */
+  /** Median of (bid − ask) ÷ ask over the same contracts. */
   medianCrossPct: number;
-  /** Σ (bid − ask) over crossing strikes — one contract of each, before fees. */
-  sumCrossUsd: number;
-  /** Smallest displayed size on either side across crossing strikes (null when a venue shows none). */
+  /** Σ netUsd over the contracts that pay after fees and show a size on both sides. */
+  sumNetUsd: number;
+  /** Smallest displayed size on either side across the contracts that pay after fees (null when a venue shows none). */
   minSize: number | null;
   spot: number;
+  /** Every crossing contract, the ones that pay after fees first, by netUsd. */
+  contracts: VolGapContract[];
   flags: string[];
 }
 
@@ -178,6 +207,8 @@ export interface VolGapOptions {
   /** Quotes older than this are ignored. */
   staleMs: number;
   exclude: readonly Venue[];
+  /** Per-venue fee models (signals/fees.ts). A venue without one is charged nothing. */
+  fees?: Partial<Record<Venue, VenueFeeModel>>;
 }
 
 const median = (xs: number[]): number => {
@@ -192,8 +223,7 @@ const median = (xs: number[]): number => {
  * (both sides of a pair use the same inputs, so the gap is what matters, not the level).
  */
 export function expiryVolGaps(rows: Iterable<MatchRow>, now: number, opts: VolGapOptions): VolGap[] {
-  type Pt = { strike: number; ask: number; bid: number; ivAsk: number; ivBid: number; size: number | null; flags: string[] };
-  const groups = new Map<string, { underlying: string; expiryTs: number; expiryDate: string; spot: number; pts: Pt[]; compared: number; buy: Venue; sell: Venue }>();
+  const groups = new Map<string, { underlying: string; expiryTs: number; expiryDate: string; spot: number; pts: VolGapContract[]; compared: number; buy: Venue; sell: Venue }>();
   for (const r of rows) {
     const tau = (r.expiryTs - now) / (365 * 86_400_000);
     if (!(tau > 0)) continue;
@@ -216,24 +246,39 @@ export function expiryVolGaps(rows: Iterable<MatchRow>, now: number, opts: VolGa
         const ivAsk = impliedVol(qa.ask, base);
         const ivBid = impliedVol(qb.bid, base);
         if (ivAsk == null || ivBid == null) continue;
-        const sizes = [qa.askSize, qb.bidSize].filter((x): x is number => x != null && x > 0);
-        g.pts.push({ strike: r.strike, ask: qa.ask, bid: qb.bid, ivAsk, ivBid, size: sizes.length === 2 ? Math.min(...sizes) : null, flags: [...(qa.flags ?? []), ...(qb.flags ?? [])] });
+        const ctx = { notional: spot, underlying: r.underlying, kind: r.kind, strike: r.strike, tteDays: tau * 365 };
+        const feeBuy = opts.fees?.[buy];
+        const feeSell = opts.fees?.[sell];
+        const crossUsd = qb.bid - qa.ask;
+        const netPerContractUsd =
+          crossUsd - (feeBuy?.perContract({ ...ctx, legPrice: qa.ask, side: 'buy' }) ?? 0) - (feeSell?.perContract({ ...ctx, legPrice: qb.bid, side: 'sell' }) ?? 0);
+        const size = qa.askSize != null && qa.askSize > 0 && qb.bidSize != null && qb.bidSize > 0 ? Math.min(qa.askSize, qb.bidSize) : null;
+        const netUsd = size == null ? null : size * netPerContractUsd - (feeBuy?.perOrder ?? 0) - (feeSell?.perOrder ?? 0);
+        g.pts.push({
+          pairKey: r.pairKey, strike: r.strike, kind: r.kind, ask: qa.ask, askSize: qa.askSize ?? null, bid: qb.bid, bidSize: qb.bidSize ?? null,
+          ivAsk, ivBid, crossUsd, netPerContractUsd, size, netUsd,
+          paysAfterFees: netPerContractUsd > 0 && (netUsd == null || netUsd > 0),
+          flags: [...new Set([...(qa.flags ?? []), ...(qb.flags ?? [])])].sort(),
+        });
       }
     }
   }
   const out: VolGap[] = [];
   for (const [key, g] of groups) {
     if (g.pts.length === 0) continue;
-    const sizes = g.pts.map((p) => p.size);
+    const paying = g.pts.filter((p) => p.paysAfterFees);
+    const basis = paying.length > 0 ? paying : g.pts;
+    const sizes = paying.map((p) => p.size);
     out.push({
       key, underlying: g.underlying, expiryTs: g.expiryTs, expiryDate: g.expiryDate, buyVenue: g.buy, sellVenue: g.sell,
-      compared: g.compared, crossing: g.pts.length,
-      medianVolGap: median(g.pts.map((p) => p.ivBid - p.ivAsk)),
-      medianCrossPct: median(g.pts.map((p) => (p.bid - p.ask) / p.ask)),
-      sumCrossUsd: g.pts.reduce((s, p) => s + (p.bid - p.ask), 0),
-      minSize: sizes.some((s) => s == null) ? null : Math.min(...(sizes as number[])),
+      compared: g.compared, crossing: paying.length, crossingBeforeFees: g.pts.length,
+      medianVolGap: median(basis.map((p) => p.ivBid - p.ivAsk)),
+      medianCrossPct: median(basis.map((p) => p.crossUsd / p.ask)),
+      sumNetUsd: paying.reduce((s, p) => s + (p.netUsd ?? 0), 0),
+      minSize: sizes.length === 0 || sizes.some((s) => s == null) ? null : Math.min(...(sizes as number[])),
       spot: g.spot,
-      flags: [...new Set(g.pts.flatMap((p) => p.flags))].sort(),
+      contracts: [...g.pts].sort((a, b) => Number(b.paysAfterFees) - Number(a.paysAfterFees) || (b.netUsd ?? b.netPerContractUsd) - (a.netUsd ?? a.netPerContractUsd)),
+      flags: [...new Set(basis.flatMap((p) => p.flags))].sort(),
     });
   }
   return out.sort((a, b) => b.medianVolGap - a.medianVolGap);
@@ -250,14 +295,33 @@ export const passesVolGap = (g: VolGap, t: VolGapThresholds): boolean =>
 
 const fmtExpiry = (ts: number): string => new Date(ts).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
+/** Contracts listed in a notice; the rest are counted. */
+const VOL_GAP_LINES = 6;
+
+const fmtNum = (x: number): string => String(+x.toFixed(4));
+const fmtSz = (x: number | null): string => (x == null ? 'size ?' : String(Math.round(x)));
+
 export function formatVolGap(g: VolGap): string {
-  const size = g.minSize == null ? 'size not shown on one side' : `min size ${g.minSize}`;
   const flags = g.flags.length ? ` · flags: ${g.flags.join(', ')}` : '';
-  return (
-    `📐 VOL GAP — ${g.underlying} ${fmtExpiry(g.expiryTs)}: buy ${vname(g.buyVenue)} / sell ${vname(g.sellVenue)}\n` +
-    `${g.crossing}/${g.compared} near-money strikes cross · median ${(g.medianVolGap * 100).toFixed(0)} vols, ${(g.medianCrossPct * 100).toFixed(0)}% of the ask · ` +
-    `Σ $${g.sumCrossUsd.toFixed(2)} per 1 of each before fees · ${size} · spot ${g.spot}${flags}`
-  );
+  const paying = g.contracts.filter((c) => c.paysAfterFees);
+  const total = paying.some((c) => c.netUsd != null) ? ` · $${g.sumNetUsd.toFixed(2)} after fees at the shown sizes` : '';
+  const lines = paying.slice(0, VOL_GAP_LINES).map((c) => {
+    const at = c.netUsd == null ? 'size not shown on one side' : `$${c.netUsd.toFixed(2)} for ${fmtSz(c.size)}`;
+    return (
+      `• ${fmtNum(c.strike)} ${c.kind === 'call' ? 'C' : 'P'}: buy ${fmtNum(c.ask)} ×${fmtSz(c.askSize)} → sell ${fmtNum(c.bid)} ×${fmtSz(c.bidSize)}` +
+      ` · +$${c.netPerContractUsd.toFixed(3)}/ct after fees · ${at}`
+    );
+  });
+  const more = paying.length > VOL_GAP_LINES ? [`+${paying.length - VOL_GAP_LINES} more after fees`] : [];
+  const unpaid = g.crossingBeforeFees - g.crossing;
+  const note = unpaid > 0 ? [`(${unpaid} more cross only before fees)`] : [];
+  return [
+    `📐 VOL GAP — ${g.underlying} ${fmtExpiry(g.expiryTs)}: buy ${vname(g.buyVenue)} / sell ${vname(g.sellVenue)}`,
+    `${g.crossing}/${g.compared} near-money strikes cross after fees · median ${(g.medianVolGap * 100).toFixed(0)} vols, ${(g.medianCrossPct * 100).toFixed(0)}% of the ask${total} · spot ${g.spot}${flags}`,
+    ...lines,
+    ...more,
+    ...note,
+  ].join('\n');
 }
 
 export function formatNewExpiry(underlying: string, expiryTs: number, added: Venue[], all: Venue[], gaps: VolGap[]): string {
@@ -360,10 +424,10 @@ export class ListingWatcher {
   }
 
   /** Called after every cycle with its matched rows. Returns the notices it sent. */
-  async observeCycle(rows: Iterable<MatchRow>, now: number, staleMs: number): Promise<string[]> {
+  async observeCycle(rows: Iterable<MatchRow>, now: number, staleMs: number, fees?: Partial<Record<Venue, VenueFeeModel>>): Promise<string[]> {
     const list = [...rows];
     this.lastCycleAt = now;
-    this.gaps = expiryVolGaps(list, now, { maxLogMoneyness: this.opts.maxLogMoneyness, staleMs, exclude: ['olive'] });
+    this.gaps = expiryVolGaps(list, now, { maxLogMoneyness: this.opts.maxLogMoneyness, staleMs, exclude: ['olive'], fees });
     if (this.sending) return [];
     this.sending = true;
     try {
