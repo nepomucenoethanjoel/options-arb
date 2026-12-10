@@ -7,6 +7,7 @@
  *   npx tsx src/scripts/handcheck-books.ts            # top book-pair opportunity
  *   PAIR_KEY=SOL-20261106-100-C npx tsx src/scripts/handcheck-books.ts
  */
+import { bsPrice, impliedVol } from '@options-arb/shared';
 import { loadConfig } from '../config';
 
 const APP = process.env.APP_URL ?? 'http://127.0.0.1:8799';
@@ -268,12 +269,24 @@ async function main() {
   const entry = bq.ask ?? bq.mark;
   const exit = sq.bid ?? sq.mark;
   const gross = entry != null && exit != null ? exit - entry : null;
+  // Legs on different underlyings (wrapper_basis): the sell bid repriced at the buy leg's level at its own vol, floored
+  // at 0; the level is each leg's forward when both publish one, else its index.
+  const wrapped = [buy, sell].some((v) => row.legs[v].quote.flags?.includes('wrapper_basis'));
+  const fB = pos(row.legs[buy].quote.forward);
+  const fS = pos(row.legs[sell].quote.forward);
+  const [lvlB, lvlS] = fB != null && fS != null ? [fB, fS] : [bq.index, sq.index];
+  let indexGap: number | null = null;
+  if (wrapped && entry != null && exit != null && tau > 0 && lvlB != null && lvlS != null) {
+    const base = { strike: row.strike, tauYears: tau, discountFactor: 1, kind: row.kind };
+    const vol = impliedVol(exit, { ...base, forward: lvlS });
+    if (vol != null) indexGap = Math.max(0, exit - bsPrice({ ...base, forward: lvlB, vol }));
+  }
   const costs =
     feeOf(buy, entry, spot, row.underlying, row.kind, row.strike, tteDays, cfg.deriveTakerFeeBps, 'buy') +
     feeOf(sell, exit, spot, row.underlying, row.kind, row.strike, tteDays, cfg.deriveTakerFeeBps, 'sell');
   const collateral = row.kind === 'call' ? spot : row.strike;
   const capital = collateral * cfg.capitalBorrowRateApr * tau;
-  const netAfterCapital = gross != null ? gross - costs - capital : null;
+  const netAfterCapital = gross != null ? gross - (indexGap ?? 0) - costs - capital : null;
   // A quoted side with no published size (Callput) counts as size 0 — no clip total.
   const size = bq.ask != null && sq.bid != null ? Math.min(bq.askSize ?? 0, sq.bidSize ?? 0) : null;
   const total = size != null && size > 0 && netAfterCapital != null ? netAfterCapital * size - ORDER_FEE[buy] - ORDER_FEE[sell] : null;
@@ -290,6 +303,7 @@ async function main() {
   console.log(cmp('entryPrice', entry, signal.entryPriceUsdc, 0.02));
   console.log(cmp('exitPrice', exit, signal.exitPriceUsdc, 0.02));
   console.log(cmp('grossEdge', gross, signal.edgeUsdc, 0.02));
+  console.log(cmp('indexGap', indexGap, signal.indexGapUsdc ?? null, 0.05));
   console.log(cmp('costs', costs, signal.costsUsdc, 0.02));
   console.log(cmp('capitalCost', capital, signal.capitalCostUsdc, 0.05));
   console.log(cmp('netAfterCapital', netAfterCapital, signal.netAfterCapitalUsdc, 0.05));
