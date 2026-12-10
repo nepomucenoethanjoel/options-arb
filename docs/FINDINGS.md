@@ -148,6 +148,9 @@ what the data showed when it was checked.
   off the spot oracle (parity forward ~7230): Derive calls are rich and puts cheap by the same ~67 points.
   Derive US500/US100/WTI quotes now carry `wrapper_basis`; check forwards (parity) before trusting any
   cross between a futures-settled and a spot-settled product.
+- **XAUT on OKX is spot gold, not the token (row 106).** XAUT Dec-11 3750-C: buy Derive 33.30 / sell OKX
+  43.60 showed +$7.02 net, but OKX prices off XAU (3770.7) and Derive off XAUT (3754.0); on one level the
+  gap took $8.69 of the $9.30 edge (net −$2.79). Wrapper pairs' net figures now subtract that level gap.
 
 - **Derive (row 95):** US500/US100 options settle on the 30-s VWAP of the
   assigned **future** at 16:00 ET, not the cash index; NVDA on a 2-min spot

@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 455 tests (incl. a golden
+1. **The verification stack is load-bearing.** 458 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -71,7 +71,8 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
   synthesizers (Olive AMM) fill legs on demand. `MatchRow.legs` is per venue.
 - `server/src/signals/engine.ts` — evaluates every vol-consistent venue pair
   per contract, keeps the best (shortable sell venue → clean book → honest
-  total) plus `alternatives`. Per-venue fees in `signals/fees.ts`; Olive-only
+  total) plus `alternatives`. A `wrapper_basis` pair's net excludes the two legs' level gap
+  (`indexGapUsdc`, row 106). Per-venue fees in `signals/fees.ts`; Olive-only
   capacity caps + marginal-fill VWAP in `signals/olive.ts`.
 - `shared/src/math/oliveSurface.ts` — Olive's demand surface (row 99): port of Olive's
   client math, pinned by 8 replayed chain fills (`oliveSurface.test.ts`). Quotes are priced

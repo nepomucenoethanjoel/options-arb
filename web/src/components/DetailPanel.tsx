@@ -131,6 +131,22 @@ export function DetailPanel({
               <div><span className="k">Entry (pay)</span><span className="v mono">{usd(signal.entryPriceUsdc)}</span></div>
               <div><span className="k">Exit (receive)</span><span className="v mono">{usd(signal.exitPriceUsdc)}</span></div>
               <div><span className="k">Gross edge</span><span className="v mono">{usd(signal.edgeUsdc)}</span></div>
+              {signal.indexGapUsdc != null && (
+                <div>
+                  <span className="k">− Index gap</span>
+                  <span
+                    className="v mono"
+                    title={`The legs settle on different underlyings (wrapper_basis), so part of the price gap is the index level, not edge: the ${venueLabel(signal.sellVenue)} bid repriced at the ${venueLabel(signal.buyVenue)} index, at its own implied vol`}
+                  >
+                    {usd(signal.indexGapUsdc)}
+                    {row && signal.buyVenue && signal.sellVenue && (
+                      <span className="muted small">
+                        {' '}({venueLabel(signal.sellVenue)} {num(row.legs[signal.sellVenue]?.quote?.indexPrice, 2)} vs {venueLabel(signal.buyVenue)} {num(row.legs[signal.buyVenue]?.quote?.indexPrice, 2)})
+                      </span>
+                    )}
+                  </span>
+                </div>
+              )}
               <div><span className="k">− Fees + gas</span><span className="v mono">{usd(signal.costsUsdc)}</span></div>
               <div><span className="k">− Collateral drag</span><span className="v mono">{usd(signal.capitalCostUsdc)}</span></div>
               <div>

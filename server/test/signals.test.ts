@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bsPrice, isHeadlineProfitable, type MatchRow, type OptionQuote, type Signal } from '@options-arb/shared';
+import { bsPrice, impliedVol, isHeadlineProfitable, type MatchRow, type OptionQuote, type Signal } from '@options-arb/shared';
 import { toLiteRows } from '../src/scheduler';
 import { computeSignals, isPersistWorthy, type SignalConfig } from '../src/signals/engine';
 
@@ -442,6 +442,62 @@ describe('computeSignals — mismatched-legs guard', () => {
     expect(s.flags).not.toContain('mismatched_legs');
     expect(s.edgeUsdc).toBeCloseTo(9, 6);
     expect(s.maxExecutableSize).toBe(5);
+  });
+});
+
+describe('computeSignals — legs on different underlyings (wrapper_basis)', () => {
+  // XAUT 2026-12-11 3750 call as read 2026-12-10 ~10:30 UTC, 22 h out: Derive on the XAUT token
+  // (index 3754.0) vs OKX on its XAU spot-gold index (3770.71), whose quotes carry wrapper_basis.
+  const T0 = Date.UTC(2026, 11, 10, 10, 0, 0);
+  const EXP = Date.UTC(2026, 11, 11, 8, 0, 0);
+  const tau = (EXP - T0) / (365.25 * 86_400_000);
+  const quote = (venue: 'derive' | 'okx', p: Partial<OptionQuote>): OptionQuote => ({
+    venue, instrumentId: venue, ts: T0, bid: null, bidSize: null, ask: null, askSize: null, mark: null, iv: null,
+    ivSource: 'market', source: 't', ...p,
+  });
+  const gold = (okx: Partial<OptionQuote> = {}): MatchRow => ({
+    pairKey: 'XAUT-20261211-3750-C', underlying: 'XAUT', expiryTs: EXP, expiryDate: '20261211', strike: 3750, kind: 'call', matchType: 'exact_match',
+    legs: {
+      derive: { venue: 'derive', instrumentId: 'd', quote: quote('derive', { bid: 30, bidSize: 1, ask: 33.3, askSize: 10.7, mark: 33.4, iv: 0.413, indexPrice: 3754, greeks: { delta: 0.53, gamma: 0, vega: 0.7, theta: 0, rho: 0 } }) },
+      okx: { venue: 'okx', instrumentId: 'o', quote: quote('okx', { bid: 43.6, bidSize: 20, ask: 50.2, askSize: 20, mark: 47.14, iv: 0.471, indexPrice: 3770.71, flags: ['wrapper_basis'], ...okx }) },
+    },
+  });
+  const base = { strike: 3750, tauYears: tau, discountFactor: 1, kind: 'call' as const };
+
+  it('takes the index gap out of the net: the OKX bid repriced on the XAUT index', () => {
+    const s = computeSignals([gold()], cfg, T0).find((x) => x.buyVenue === 'derive' && x.sellVenue === 'okx')!;
+    expect(s.edgeUsdc).toBeCloseTo(10.3, 6); // the quoted exit − entry stays as quoted
+    const vol = impliedVol(43.6, { ...base, forward: 3770.71 })!;
+    const gap = 43.6 - bsPrice({ ...base, forward: 3754, vol });
+    expect(gap).toBeGreaterThan(8); // most of the $10.30 is gold over XAUT, not edge
+    expect(s.indexGapUsdc).toBeCloseTo(gap, 3);
+    expect(s.netEdgeUsdc).toBeCloseTo(10.3 - gap - s.costsUsdc, 3);
+    expect(s.netAfterCapitalUsdc).toBeCloseTo(10.3 - gap - s.costsUsdc - s.capitalCostUsdc, 3);
+    expect(s.netAfterCapitalUsdc!).toBeLessThan(0);
+    expect(s.isProfitable).toBe(false);
+  });
+
+  it('uses both legs\' forwards when both publish one (a futures-settled leg is priced off its future)', () => {
+    const fwd = (r: MatchRow, d: number, o: number): MatchRow => ({
+      ...r,
+      legs: { derive: { ...r.legs.derive!, quote: { ...r.legs.derive!.quote!, forward: d } }, okx: { ...r.legs.okx!, quote: { ...r.legs.okx!.quote!, forward: o } } },
+    });
+    const s = computeSignals([fwd(gold(), 3755, 3760)], cfg, T0).find((x) => x.sellVenue === 'okx')!;
+    const vol = impliedVol(43.6, { ...base, forward: 3760 })!;
+    expect(s.indexGapUsdc).toBeCloseTo(43.6 - bsPrice({ ...base, forward: 3755, vol }), 3);
+    // One forward missing: both legs fall back to their indices.
+    const one = computeSignals([{ ...gold(), legs: { ...gold().legs, okx: { ...gold().legs.okx!, quote: { ...gold().legs.okx!.quote!, forward: null } } } }], cfg, T0);
+    const vIdx = impliedVol(43.6, { ...base, forward: 3770.71 })!;
+    expect(one.find((x) => x.sellVenue === 'okx')!.indexGapUsdc).toBeCloseTo(43.6 - bsPrice({ ...base, forward: 3754, vol: vIdx }), 3);
+  });
+
+  it('never adds edge when the sell leg sits on the lower index, and is absent on one underlying', () => {
+    const lower = computeSignals([gold({ indexPrice: 3740 })], cfg, T0).find((x) => x.sellVenue === 'okx')!;
+    expect(lower.indexGapUsdc).toBe(0);
+    expect(lower.netEdgeUsdc).toBeCloseTo(lower.edgeUsdc! - lower.costsUsdc, 6);
+    const same = computeSignals([gold({ flags: [] })], cfg, T0).find((x) => x.sellVenue === 'okx')!;
+    expect(same.indexGapUsdc ?? null).toBeNull();
+    expect(same.netEdgeUsdc).toBeCloseTo(same.edgeUsdc! - same.costsUsdc, 6);
   });
 });
 

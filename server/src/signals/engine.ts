@@ -1,6 +1,7 @@
 import {
   bsPrice,
   honestTotalNetUsdc,
+  impliedVol,
   NON_EXECUTABLE_FLAGS,
   VENUE_ORDER,
   VENUE_SPECS,
@@ -295,7 +296,24 @@ function evaluatePair(
   const entryPrice = mismatchedLegs ? null : buyLegPrice;
   const exitPrice = mismatchedLegs ? null : sellLegPrice;
   const grossEdgeUsdc = entryPrice != null && exitPrice != null ? exitPrice - entryPrice : null;
-  const netEdgeUsdc = grossEdgeUsdc != null ? grossEdgeUsdc - costsUsdc : null;
+  // A wrapper_basis leg settles on a different underlying (OKX/Paradex gold vs the XAUT token, a
+  // future-settled Derive leg), so each price embeds its own index level and part of exit − entry is
+  // the index gap, not edge. The sell leg repriced at the buy leg's level (its own implied vol, no
+  // discounting) gives the edge on one underlying; the difference comes off every net figure. The
+  // level is each venue's forward when both publish one (a futures-settled Derive leg is priced off
+  // its future), else its index. Never added: a gap that flatters the trade is basis risk, not edge.
+  let indexGapUsdc: number | null = null;
+  if (flags.includes('wrapper_basis') && entryPrice != null && exitPrice != null && tau > 0) {
+    const forwards = positive(bq.forward) != null && positive(sq.forward) != null;
+    const buyIndex = forwards ? bq.forward : bq.indexPrice;
+    const sellIndex = forwards ? sq.forward : sq.indexPrice;
+    if (buyIndex != null && buyIndex > 0 && sellIndex != null && sellIndex > 0) {
+      const base = { strike: row.strike, tauYears: tau, discountFactor: 1, kind: row.kind };
+      const vol = impliedVol(exitPrice, { ...base, forward: sellIndex });
+      if (vol != null) indexGapUsdc = Math.max(0, exitPrice - bsPrice({ ...base, forward: buyIndex, vol }));
+    }
+  }
+  const netEdgeUsdc = grossEdgeUsdc != null ? grossEdgeUsdc - (indexGapUsdc ?? 0) - costsUsdc : null;
   const netAfterCapitalUsdc = netEdgeUsdc != null ? netEdgeUsdc - capitalCostUsdc : null;
 
   // Size cap: the binding book touch on each non-AMM leg (lifting the buy
@@ -457,6 +475,7 @@ function evaluatePair(
     entryPriceUsdc: round(entryPrice, 4),
     exitPriceUsdc: round(exitPrice, 4),
     edgeUsdc: round(grossEdgeUsdc, 4),
+    ...(indexGapUsdc != null ? { indexGapUsdc: round(indexGapUsdc, 4) } : {}),
     netEdgeUsdc: round(netEdgeUsdc, 4),
     netAfterCapitalUsdc: round(netAfterCapitalUsdc, 4),
     costsUsdc: round(costsUsdc, 4) ?? 0,
