@@ -347,3 +347,18 @@ describe('buildHealthRollup', () => {
     expect(buildHealthRollup({ ...base, health: null, realtime: null }).status).toBe('starting');
   });
 });
+
+describe('/api/health', () => {
+  it('answers without touching storage (the watchdog restarts the service on a slow answer)', async () => {
+    const untouchable = new Proxy({}, {
+      get: (_t, prop) => {
+        throw new Error(`health touched storage.${String(prop)}`);
+      },
+    }) as Storage;
+    const app = await buildServer({ cfg, orchestrator: stubOrchestrator(), storage: untouchable });
+    const res = await app.inject({ url: '/api/health' });
+    await app.close();
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).not.toHaveProperty('signalsStored');
+  });
+});

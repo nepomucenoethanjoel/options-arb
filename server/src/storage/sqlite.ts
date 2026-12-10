@@ -21,7 +21,6 @@ export const EPISODE_BATCH_AFTER_SQL = `SELECT ${EPISODE_COLUMNS} FROM episodes 
 export class SqliteStorage implements Storage {
   private readonly db: DatabaseSync;
   private readonly insertSignal;
-  private countCache: { n: number; at: number } | null = null;
 
   constructor(dbPath: string) {
     mkdirSync(dirname(dbPath), { recursive: true });
@@ -162,12 +161,10 @@ export class SqliteStorage implements Storage {
     }));
   }
 
-  /** Row count of the signals table (health/debug display). COUNT(*) scans
-   * the whole table (~1.4M rows), so serve a ≤60s-stale cache instead. */
+  /** Row count of the signals table. COUNT(*) scans the whole table (3.5M rows, 5.4 s cold on the VPS):
+   * tests and scripts only, never a request path. */
   countSignals(): number {
-    if (this.countCache && Date.now() - this.countCache.at < 60_000) return this.countCache.n;
     const row = this.db.prepare('SELECT COUNT(*) AS n FROM signals').get() as { n: number };
-    this.countCache = { n: row.n, at: Date.now() };
     return row.n;
   }
 
@@ -233,7 +230,6 @@ export class SqliteStorage implements Storage {
   /** Signals only: episodes are small and are the long-run evidence, so they are never pruned. */
   prune(olderThanTs: number): void {
     this.db.prepare('DELETE FROM signals WHERE ts < ?').run(olderThanTs);
-    this.countCache = null;
     // Return the freed pages to the filesystem instead of holding them
     // forever (requires auto_vacuum=INCREMENTAL — see enableAutoVacuum).
     this.db.exec('PRAGMA incremental_vacuum;');

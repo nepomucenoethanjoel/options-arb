@@ -326,6 +326,8 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
     return body;
   });
 
+  // Health never touches the database: the watchdog restarts the service when this takes 10 s, and a cold
+  // COUNT(*) over the signals table alone took 5.4 s on the VPS (watchdog restarts, 2026-12-09).
   app.get('/api/health', async () => {
     const latest = orchestrator.latest;
     const oliveRealtime = olive?.getRealtimeHealth() ?? latest?.realtime ?? null;
@@ -341,7 +343,6 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
       health: latest?.health ?? null,
       oliveDetail: null,
       oliveRealtime,
-      signalsStored: storage.countSignals(),
       config: overviewConfig,
     };
   });
