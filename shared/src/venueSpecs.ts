@@ -32,6 +32,9 @@ export interface VenueSpec {
   /** The venue publishes no quote size (vault-filled requests): pairs carry
    *  `size_unknown` instead of `thin_book`, and their size is null, not 0. */
   sizeUnpublished?: boolean;
+  /** When the venue's stock-underlying options trade: 'always' where fills were seen outside the NYSE session
+   *  (DATA_SOURCES row 107); otherwise the NYSE session only, the conservative default (row 64). */
+  stockHours?: 'always' | 'us_equity';
 }
 
 const always = () => true;
@@ -46,12 +49,15 @@ export const VENUE_SPECS: Record<Venue, VenueSpec> = {
     tradingCutoffMs: 0,
     settlementAsset: () => 'USDC',
     settlementWindowHours: (u) => (u === 'US500' || u === 'US100' ? 30 / 3600 : u === 'NVDA' || u === 'WTI' ? 2 / 60 : 0.5),
+    // Docs say RWA markets run 23/5; the public trade history shows NVDA options filling every day and hour (row 107).
+    stockHours: 'always',
   },
   // An Olive option can be opened only while its expiry is more than one day away (docs
   // open-option "must exceed one day"; DATA_SOURCES rows 6, 81). The app's Olive leg is always a buy.
   olive: { label: 'Olive', quoteKind: 'amm_synthetic', canSell: () => false, tradingCutoffMs: 24 * 3_600_000, settlementAsset: () => 'USDC', settlementWindowHours: 0 },
   coincall: { label: 'Coincall', quoteKind: 'book', canSell: always, tradingCutoffMs: 15 * 60_000, settlementAsset: () => 'USDT', settlementWindowHours: 0.5 },
-  hypercall: { label: 'Hypercall', quoteKind: 'rfq', canSell: always, tradingCutoffMs: 0, settlementAsset: () => 'USDC', settlementWindowHours: 0.5 },
+  // The owner's ANT legs filled on a Saturday (row 107).
+  hypercall: { label: 'Hypercall', quoteKind: 'rfq', canSell: always, tradingCutoffMs: 0, settlementAsset: () => 'USDC', settlementWindowHours: 0.5, stockHours: 'always' },
   callput: {
     label: 'Callput',
     quoteKind: 'indicative',
