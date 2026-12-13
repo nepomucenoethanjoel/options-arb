@@ -189,7 +189,7 @@ export function DetailPanel({
                   {venueLabel(refVenue)} mark − same leg repriced at {venueLabel(otherVenue)} vol = {usd(signal.syntheticCrossCheckUsdc)}
                   {signal.crossCheckDeviationUsdc != null && <> · vs vega×Δσ: {usd(signal.crossCheckDeviationUsdc)}</>}
                   {signal.bookVsMarkUsdc != null && <> · book mid − mark: {usd(signal.bookVsMarkUsdc)}
-                    {signal.flags.includes('price_distortion') ? ' ⚠ price_distortion — the quoted edge is mostly book dislocation, not vol mispricing' : ''}</>}
+                    {signal.flags.includes('price_distortion') ? ' ⚠ price_distortion — the book sits far from its own mark: a quote off the model, check it is still live' : ''}</>}
                 </span>
               </div>
               {signal.flags.length > 0 && (

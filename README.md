@@ -26,7 +26,7 @@ are in [AGENTS.md](./AGENTS.md), the evidence in [DATA_SOURCES.md](./DATA_SOURCE
 | **Derive** | order book | BTC ETH SOL ZEC HYPE XRP ADA PUMP VVV ANT NVDA XAUT | ✓ |
 | **Olive** (Solana) | AMM, one model vol | crypto, xStock wrappers (SPYX …), PAXG | ✓ (buy side only) |
 | **Coincall** | order book | BTC ETH SOL SPY QQQ HYPE XRP XAUT DOGE AAVE WLFI BNB TRUMP | ✓ |
-| **Hypercall** (HyperEVM) | RFQ market makers | BTC ETH AAPL META MSFT MU NVDA SPCX ANT | ✗ `single_maker` → maker-quote alerts |
+| **Hypercall** (HyperEVM) | RFQ market makers | BTC ETH AAPL META MSFT MU NVDA SPCX ANT | ✓ (`single_maker` informational; maker-quote alerts) |
 | **Callput** (Base) | vault, keeper-filled, **spreads only** | BTC ETH + synthetic stocks | ✗ `spread_only` |
 | **Deribit** | order book | BTC ETH SOL | ✓ |
 | **OKX** | order book | BTC ETH (coin), SOL HYPE gold (USD-margined) | ✓ |
@@ -89,16 +89,18 @@ The KPI headline sums only clean rows at the honest clip size.
 ## Flags
 
 **Non-executable** (row isn't tradable as shown; never an opportunity):
-`no_book`, `one_sided`, `thin_book`, `wide_book`, `stale`, `mismatched_legs`,
+`no_book`, `one_sided` / `thin_book` (the side the leg trades is missing / under
+`MIN_BOOK_SIZE`), `stale`, `mismatched_legs`,
 `trading_cutoff` (venue halt or Olive's 24 h rule), `spread_only` (Callput).
 
 **Headline-blocking** (shown, excluded from totals and normal alerts): the
-above plus `price_distortion`, `fill_model_skipped`, `single_maker`,
+above plus `fill_model_skipped`,
 `indicative_quote`, `reference_venue`, `size_unknown` (venue publishes no
 size), `market_closed` (stock outside the NYSE session), `wrapper_basis`,
 `demand_surface_unknown` (Olive's demand surface could not be read).
 
-**Informational:** `amm_pool_depth_unknown`, `pool_capacity_capped`,
+**Informational:** `single_maker`, `wide_book`, `price_distortion` (row 108),
+`amm_pool_depth_unknown`, `pool_capacity_capped`,
 `pool_capacity_estimated`, `execution_moves_rate`, `direction_limited`,
 `near_expiry`, `settlement_asset_mismatch`, `iv_inverted`,
 `iv_mark_inconsistent`, `smile_outlier`, `calendar_inversion`,
@@ -160,7 +162,9 @@ All settings are environment variables — the full list with comments is in
 | `OLIVE_SYMBOL_MAP` / `STOCK_UNDERLYINGS` | Wrapper mappings (SPY → SPYX …) and NYSE-hours underlyings |
 | `IV_SPREAD_THRESHOLD_VOLS` | Opportunity threshold in vol points (3) |
 | `OLIVE_FEE_NOTIONAL_BPS` / `OLIVE_FEE_PREMIUM_PCT` / `OLIVE_RATE_CURVE_SHAPE` | Olive fee and rate-curve config (5 bp, 10%, quadratic) |
-| `CAPITAL_BORROW_RATE_APR` | Capital charge on collateral (8%) |
+| `CAPITAL_BORROW_RATE_APR` | Capital charge rate (8%) |
+| `CAPITAL_BASIS` | What the charge is on: `margin` (long premium + short initial margin, default) or `collateral` |
+| `HYPERCALL_FEE_BPS` | Hypercall fee, bp of notional (0 while waived; published 6.5) |
 | `CALLPUT_EXECUTION_FEE_ETH` / `CALLPUT_RECORDER` / `CALLPUT_RPC_URL` | Callput keeper fee, fill recorder, Base RPC |
 | `ALERTS_ENABLED`, `DISCORD_WEBHOOK_URL`, `ALERT_*`, `MAKER_ALERT_*` | Alerts (above) |
 
@@ -196,5 +200,5 @@ npm run dev:web        # dashboard on http://127.0.0.1:5173 (proxies /api)
    a single oracle print by its keeper; most others are margin venues settling
    on averages. Capital and settlement differences are priced or flagged, not ignored.
 4. **Unproven venues stay out of totals** until real fills prove their quotes
-   (`single_maker`, `indicative_quote`, `spread_only`, `size_unknown`).
+   (`indicative_quote`, `spread_only`, `size_unknown`; `single_maker` was lifted by fills at size, row 108).
 5. **Freshness:** stale feeds are flagged and drop out of totals.

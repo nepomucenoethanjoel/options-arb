@@ -81,12 +81,13 @@ export const VENUE_SPECS: Record<Venue, VenueSpec> = {
   // Coin-margined BTC/ETH (settleCcy BTC/ETH); SOL, HYPE and gold (XAU) from the
   // USD-margined _UM families (settleCcy USD — treated as USDT, row 92). Settlement
   // averaging and any pre-expiry halt are not documented in what we could read:
-  // 0.5 h and a conservative 30 min cutoff are assumptions (DATA_SOURCES row 56).
+  // 0.5 h is an assumption (row 56). Cutoff: a fill 20.5 min before the 2026-12-13 08:00 expiry and
+  // none after (BTC/ETH dailies, row 108) — 20 min, the most the evidence allows.
   okx: {
     label: 'OKX',
     quoteKind: 'book',
     canSell: always,
-    tradingCutoffMs: 30 * 60_000,
+    tradingCutoffMs: 20 * 60_000,
     settlementAsset: (_kind, underlying) => (underlying === 'BTC' || underlying === 'ETH' ? 'underlying' : 'USDT'),
     settlementWindowHours: 0.5,
   },
@@ -94,14 +95,14 @@ export const VENUE_SPECS: Record<Venue, VenueSpec> = {
   // settlement averaging window and any pre-expiry halt are not documented: a
   // single print (largest basis estimate) and a 30 min cutoff are assumptions.
   aevo: { label: 'Aevo', quoteKind: 'book', canSell: always, tradingCutoffMs: 30 * 60_000, settlementAsset: () => 'USDC', settlementWindowHours: 0 },
-  // USDT-margined (one {U}_USDT family per underlying). Settlement averaging
-  // and any pre-expiry halt are not documented in what we could read: 0.5 h
-  // and a conservative 30 min cutoff are assumptions (DATA_SOURCES row 60).
-  gate: { label: 'Gate', quoteKind: 'book', canSell: always, tradingCutoffMs: 30 * 60_000, settlementAsset: () => 'USDT', settlementWindowHours: 0.5 },
+  // USDT-margined (one {U}_USDT family per underlying). Settlement averaging 0.5 h is an assumption
+  // (row 60); no cutoff — ETH dailies filled at 07:59:59 before the 2026-12-13 08:00 expiry (row 108).
+  gate: { label: 'Gate', quoteKind: 'book', canSell: always, tradingCutoffMs: 0, settlementAsset: () => 'USDT', settlementWindowHours: 0.5 },
   // Dated options, cash-settled in USDC on a 30-min TWAP of Paradex's spot
   // oracle (docs). No pre-expiry halt is documented: 30 min is a
-  // conservative assumption (DATA_SOURCES row 67).
-  paradex: { label: 'Paradex', quoteKind: 'book', canSell: always, tradingCutoffMs: 30 * 60_000, settlementAsset: () => 'USDC', settlementWindowHours: 0.5 },
+  // conservative assumption (DATA_SOURCES row 67). Stock options fill outside the NYSE session
+  // (NVDA: Sat 2026-12-12, Sun 2026-12-13 — row 108).
+  paradex: { label: 'Paradex', quoteKind: 'book', canSell: always, tradingCutoffMs: 30 * 60_000, settlementAsset: () => 'USDC', settlementWindowHours: 0.5, stockHours: 'always' },
   bybit: { label: 'Bybit', quoteKind: 'book', canSell: always, tradingCutoffMs: 0, settlementAsset: () => 'USDT', settlementWindowHours: 0.5 },
   binance: {
     label: 'Binance',

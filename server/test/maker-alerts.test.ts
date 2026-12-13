@@ -71,8 +71,8 @@ describe('maker-quote lane — gating', () => {
     expect(h!.marginPerContract!.imUsd).toBeGreaterThan(3700);
   });
 
-  it('skips any other headline-blocking flag (stale, trading cutoff, distortion, …)', () => {
-    for (const f of ['stale', 'trading_cutoff', 'price_distortion', 'mismatched_legs', 'no_book']) {
+  it('skips any other headline-blocking flag (stale, trading cutoff, …)', () => {
+    for (const f of ['stale', 'trading_cutoff', 'mismatched_legs', 'no_book', 'indicative_quote']) {
       expect(findMakerQuoteHits([sig({ flags: ['single_maker', f] })], rows(), lane, NOW)).toHaveLength(0);
     }
   });
@@ -208,7 +208,7 @@ describe('maker-quote lane — delivery', () => {
     expect(text).toContain('net 138.40 USDC/ctr');
     expect(text).toContain('no profitable route without the maker');
     expect(text).toMatch(/Hypercall margin ≈ \d+ USDC\/ctr IM/);
-    expect(text).toContain('one maker, unproven at size');
+    expect(text).toContain('one maker — check the live quote');
     await alerter.process([sig()], rows());
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -222,10 +222,21 @@ describe('maker-quote lane — delivery', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('MAKER_ALERTS=false turns the lane off', async () => {
+  it('MAKER_ALERTS=false turns the lane off — the pair alerts through the digest instead', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal('fetch', fetchMock);
     await new Alerter({ ...cfg, makerAlertsEnabled: false }).process([sig()], rows());
-    expect(fetchMock).not.toHaveBeenCalled();
+    const texts = fetchMock.mock.calls.map((c) => String(JSON.parse(c[1].body).content));
+    expect(texts.some((t) => t.includes('⚡ MAKER QUOTE'))).toBe(false);
+  });
+
+  it('a maker hit is not repeated in the digest, this cycle or during its cooldown', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+    const alerter = new Alerter(cfg);
+    await alerter.process([sig()], rows());
+    await alerter.process([sig()], rows());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(JSON.parse(fetchMock.mock.calls[0][1].body).content)).toContain('⚡ MAKER QUOTE');
   });
 });

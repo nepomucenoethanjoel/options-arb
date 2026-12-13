@@ -121,9 +121,12 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
   the tradable quotes are market makers' RFQ quotes (`rfq_provider_quotes[]`),
   `theoretical_price` is Hypercall's own model price (rows 28–29, 82).
   `/markets` lists which underlyings exist (rows 36–37, 80).
-- **Flags:** one maker per instrument → `single_maker` (headline-blocking).
-  These pairs reach the **maker-quote alert lane** instead (row 82).
-- **Fees (row 38):** 0% today; modelled at the published 5 bp taker + 1.5 bp settlement.
+- **Flags:** one maker per instrument → `single_maker` (informational since row 108: the owner's
+  RFQ fills at size). Maker quotes far over the best other route also post on the
+  **maker-quote alert lane** (row 82).
+- **Fees (rows 38, 108):** 0% today (`HYPERCALL_FEE_BPS=0`); published schedule 5 bp taker + 1.5 bp
+  settlement — set 6.5 when Hypercall starts charging.
+- **Margin (rows 83, 108):** the capital drag on a Hypercall short uses its portfolio model.
 - **Expiry:** crypto 08:00 UTC; stocks 21:00 UTC. Trades stock options outside the NYSE session
   (the owner's ANT fills on a Saturday; row 107).
 - **Index symbols (row 105):** the app's US500 / US100 rows read Hypercall's `SP500` / `XYZ100`
@@ -185,7 +188,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 - **Gold:** OKX's XAU index is spot gold, not the XAUT token → `wrapper_basis`.
 - **Fees (row 55):** taker 0.03% of notional capped at 7% of premium; exercise
   min(0.02% × notional, 7% × settlement value). Assumed the same for _UM.
-- **Gaps:** settlement window and pre-expiry halt undocumented (0.5 h / 30 min assumed).
+- **Settlement / cutoff:** 30-min index TWAP (OKX options guide). Trades seen 20.5 min before
+  the 2026-12-13 08:00 expiry and none later → 20-min cutoff (row 108).
 - **Simple Options (not integrated, row 92):** a separate OKX product with
   options on 12 xStocks (xSPY, xNVDA, xTSLA, xQQQ …), buy and sell. Undocumented
   public endpoints `/priapi/v1/sfp/simple-option/supportedInstFamily` and
@@ -198,7 +202,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 - **Read:** public REST `/options/contracts` + tickers per `{U}_USDT` (rows 58–61).
 - **Fees (row 59):** taker 0.03% (BTC/ETH) / 0.05% (others) capped at 12.5% of
   premium; settle 0.015% capped at 12.5% of intrinsic.
-- **Settles:** USDT; window and halt assumed (0.5 h / 30 min).
+- **Settles:** USDT; window assumed 0.5 h. No pre-expiry halt: ETH dailies filled at 07:59:59 before
+  the 08:00 expiry (row 108).
 
 ## Paradex
 
@@ -208,8 +213,9 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
   2026-11-22 and 2026-12-09, already-listed contracts included, so the adapter takes each
   market's own `expiry_at`. CL oil (→ the app's WTI row, 19:30 UTC like Derive's WTI) and
   XAU gold (→ the XAUT row, 18:30 UTC) carry `wrapper_basis`. Settles on a 30-min TWAP of
-  Paradex's oracle (a weighted median of Pyth, Stork and exchange perps); equities trade
-  24/5; books were empty at weekends and in US pre-market.
+  Paradex's oracle (a weighted median of Pyth, Stork and exchange perps). Books are often
+  empty at weekends and in US pre-market, but NVDA options filled on Saturday 2026-12-12
+  (27 of 33 recent fills off-session) → `stockHours: 'always'` (row 108).
 - **Fees (row 66):** retail 0%; modelled at the Pro/API 0.01% taker capped at
   12.5% + 0.0075% settlement on ITM legs.
 - **Settles:** USDC, 30-min TWAP of the Paradex spot oracle ending at expiry.

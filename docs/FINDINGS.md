@@ -65,8 +65,10 @@ what the data showed when it was checked.
 - **Mispricings happen and fill.** On 2026-11-20 the only BTC maker bid
   $195.03 for BTC-20261127-46000-P when Hypercall's own model said ~$48; a
   0.01 RFQ sale filled at the quote with zero fees; the maker withdrew the
-  strike ~40 min later (row 82). One small fill is not size evidence, so
-  `single_maker` stays headline-blocking.
+  strike ~40 min later (row 82). Since then the owner has filled the ANT maker
+  at size (125 sets, then 500 puts), so `single_maker` is informational: those
+  pairs count in the headline (row 108). The risk it names is concentration —
+  one maker can reprice or pull (it did on 2026-12-09).
 - **Maker-quote alerts** catch these: a separate Discord message when a
   single-maker quote crosses a clean book after fees (≥ $5/contract, ≥ $10
   total by default), with the maker's size, Hypercall's model price and an
@@ -204,10 +206,14 @@ One month of hourly data (2026-10-22 → 11-21):
 
 - **Headline totals** count only clean, tradable rows at the honest clip size
   (fill-model aware). Everything else is still in the table with its flags.
-- **Flags** (full list in the README): non-executable (`thin_book`,
-  `spread_only`, `trading_cutoff` …), headline-blocking (`single_maker`,
-  `wrapper_basis`, `market_closed`, `size_unknown` …), informational
-  (`iv_inverted`, `execution_moves_rate`, `settlement_asset_mismatch` …).
+- **Flags** (full list in the README): non-executable (`thin_book`, `one_sided` — read
+  on the side each leg trades — `spread_only`, `trading_cutoff` …), headline-blocking
+  (`wrapper_basis`, `market_closed`, `size_unknown`, `indicative_quote` …), informational
+  (`single_maker`, `wide_book`, `price_distortion`, `iv_inverted`,
+  `settlement_asset_mismatch` …) — row 108.
+- **Capital drag** is 8% a year on what the pair locks: the long premium plus the short
+  venue's initial margin (Hypercall's portfolio model, else Derive's standard margin),
+  never more than full collateral (row 108).
 - **Matched pairs aren't risk-free:** both legs converge at expiry only if
   they settle on the same price. Each signal carries a settlement-basis
   estimate; venues settle on different averages (row 89: Callput vs Deribit
@@ -226,7 +232,8 @@ One month of hourly data (2026-10-22 → 11-21):
 | Paradex TradFi weekday books | check META/NVDA/MSTR rows on a weekday (weekend capture had marks only) |
 | Silver (Olive SLVON ↔ Coincall XAG) | a measured, stable SLVON/XAG ratio (~0.906 on one snapshot) |
 | Wrapper basis at Olive's own oracle | Pyth history (needs a key) or Olive's own history |
-| Hypercall `single_maker` lift | more fills at size (see docs/live-fill-checklist.md) |
+| OKX / Paradex / Aevo pre-expiry cutoff | trade history in the last 20–30 min before an 08:00 expiry (OKX: a fill at T−20.5 min, none later; Paradex delists expired dailies with their trades — read a still-listed one just before expiry) |
+| Derive margin for assets it doesn't list (ANT) | Derive's own margin on an ANT short (the app assumes WTI's 0.375 / 0.325) |
 | Derive ANT/XAUT settlement | undocumented — ANT inferred from the 2026-12-04 print (row 102); confirm with Derive |
 | Hypercall ANT settlement | not in its docs' equity list — confirm the 30-min `xyz:ANT` rule with Hypercall |
 | Olive call settlement asset in `VENUE_SPECS` | set calls → underlying (golden replay needs re-recording) |

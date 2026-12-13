@@ -37,11 +37,12 @@ import { fetchWithTimeout } from './util';
  * sending, since webhook limits are per channel, not per pair.
  *
  * Maker-quote lane (MAKER_ALERTS, own cooldown, own message): a venue pair
- * whose ONLY headline-blocking flag is `single_maker` — one market maker's
- * RFQ quote crossing a clean order book after fees. Those stay out of the
- * headline (unproven at size), but they are the fleeting mispricings worth a
- * human look: the 2026-11-20 Hypercall BTC 46000-P bid at ~4x Hypercall's own
- * model price filled at the quote, then was pulled ~40 min later (row 82).
+ * with a `single_maker` leg and no other headline-blocking flag — one market
+ * maker's RFQ quote crossing a clean order book after fees, paying a multiple of
+ * the best route without a maker. The fleeting mispricings worth a human look:
+ * the 2026-11-20 Hypercall BTC 46000-P bid at ~4x Hypercall's own model price
+ * filled at the quote, then was pulled ~40 min later (row 82). A pair that is a
+ * maker hit this cycle, or still in its maker cooldown, is left out of the digest.
  */
 export class Alerter {
   private lastAlertPerPair = new Map<string, number>();
@@ -62,10 +63,11 @@ export class Alerter {
     for (const [pair, ts] of this.lastAlertPerPair) {
       if (now - ts >= this.cfg.alertCooldownMs) this.lastAlertPerPair.delete(pair);
     }
+    const makerPairs = new Set<string>();
     if (this.cfg.makerAlertsEnabled && rows) {
       this.sending = true;
       try {
-        await this.processMakerQuotes(transport, signals, rows, now);
+        for (const h of await this.processMakerQuotes(transport, signals, rows, now)) makerPairs.add(h.pairKey);
       } finally {
         this.sending = false;
       }
@@ -79,6 +81,7 @@ export class Alerter {
       const honest = honestTotalNetUsdc(s) ?? 0;
       if (this.cfg.alertMinTotalUsdc > 0 && honest < this.cfg.alertMinTotalUsdc) continue;
       if (this.lastAlertPerPair.has(s.pairKey)) continue;
+      if (makerPairs.has(s.pairKey) || this.makerAlerted(s.pairKey)) continue;
       due.push({ s, honest });
     }
     if (due.length === 0) return;
@@ -134,12 +137,13 @@ export class Alerter {
     signals: Signal[],
     rows: ReadonlyMap<string, MatchRow>,
     now: number,
-  ): Promise<void> {
+  ): Promise<MakerQuoteHit[]> {
     for (const [key, ts] of this.lastMakerAlert) {
       if (now - ts >= this.cfg.makerAlertCooldownMs) this.lastMakerAlert.delete(key);
     }
-    const hits = findMakerQuoteHits(signals, rows, this.cfg, now).filter((h) => !this.lastMakerAlert.has(h.key));
-    if (hits.length === 0) return;
+    const all = findMakerQuoteHits(signals, rows, this.cfg, now);
+    const hits = all.filter((h) => !this.lastMakerAlert.has(h.key));
+    if (hits.length === 0) return all;
     const limit = MAX_TEXT_CHARS[transport.kind];
     const batch: MakerQuoteHit[] = [];
     let text = '';
@@ -164,6 +168,12 @@ export class Alerter {
       if (err instanceof RateLimitedError && err.retryAfterMs != null) this.pausedUntil = Date.now() + Math.min(err.retryAfterMs, MAX_PAUSE_MS);
       console.warn(`[alerter] maker-quote alert for ${batch[0]!.key} failed: ${err instanceof Error ? err.message : String(err)}`);
     }
+    return all;
+  }
+
+  private makerAlerted(pairKey: string): boolean {
+    for (const key of this.lastMakerAlert.keys()) if (key.startsWith(`${pairKey}|`)) return true;
+    return false;
   }
 
   /**
@@ -356,7 +366,7 @@ export function findMakerQuoteHits(
     let clean: { buyVenue: Venue; sellVenue: Venue; netPerContractUsdc: number } | null = null;
     for (const c of candidates) {
       if (!c.buyVenue || !c.sellVenue || c.net == null || !isTwoLegExecutable({ buyVenue: c.buyVenue, sellVenue: c.sellVenue, flags: c.flags })) continue;
-      if (c.flags.some((f) => HEADLINE_BLOCKING_FLAGS.has(f))) continue;
+      if (c.flags.includes(MAKER_FLAG) || c.flags.some((f) => HEADLINE_BLOCKING_FLAGS.has(f))) continue;
       if (clean == null || c.net > clean.netPerContractUsdc) clean = { buyVenue: c.buyVenue, sellVenue: c.sellVenue, netPerContractUsdc: c.net };
     }
     for (const c of candidates) {
@@ -437,7 +447,7 @@ function formatMakerHit(h: MakerQuoteHit): string {
     h.marginPerContract
       ? `${label(h.makerVenue)} margin ≈ ${h.marginPerContract.imUsd.toFixed(0)} USDC/ctr IM (MM ${h.marginPerContract.mmUsd.toFixed(0)}) after an RFQ fill — estimate`
       : '',
-    '⚠ one maker, unproven at size — check the live quote; these get pulled fast',
+    '⚠ one maker — check the live quote; these get pulled fast',
   ]
     .filter(Boolean)
     .join('\n');

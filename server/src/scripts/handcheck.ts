@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { bsPrice, oliveStrikeBounds, oliveSurfaceMarkup } from '@options-arb/shared';
 import { OliveOnChainReader } from '../adapters/olive/onchain';
 import { loadConfig } from '../config';
+import { standardShortInitialMargin } from '../signals/margin';
 
 const API = 'https://api.derive.xyz/v3';
 const LEGACY = 'https://api.lyra.finance';
@@ -343,7 +344,13 @@ async function main() {
   const oliveFee = olivePremium > 0 ? Math.min(spot * (cfg.oliveFeeNotionalBps / 10_000), olivePremium * (cfg.oliveFeePremiumPct / 100)) : 0;
   const costs = deriveFee + oliveFee; // Solana tx fee is per clip — in total below
   const collateral = target.kind === 'call' ? spot : target.strike;
-  const capital = collateral * cfg.capitalBorrowRateApr * tau;
+  // Margin basis (row 108): a Derive short locks Derive's standard IM plus the Olive premium paid; an Olive
+  // short is an LP role — full collateral.
+  const capitalBase =
+    cfg.capitalBasis === 'margin' && direction === 'buy_olive_sell_derive' && exit != null
+      ? olivePremium + Math.min(standardShortInitialMargin(target.underlying, target.kind, spot, target.strike, exit), collateral)
+      : collateral;
+  const capital = capitalBase * cfg.capitalBorrowRateApr * tau;
   const net = gross - costs;
   const netAfterCapital = net - capital;
 
