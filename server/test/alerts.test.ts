@@ -126,14 +126,14 @@ describe('Alerter — transports and gating', () => {
     expect(fetchMock.mock.calls).toHaveLength(0);
   });
 
-  it('skips non-opportunities, LP-only directions, distorted books; cooldown dedupes', async () => {
+  it('skips non-opportunities, LP-only directions, untradeable books; cooldown dedupes', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal('fetch', fetchMock);
     const alerter = new Alerter({ ...base, telegramBotToken: 'T0K', telegramChatId: '1' });
     await alerter.process([
       sig({ pairKey: 'X1', isOpportunity: false }),
       sig({ pairKey: 'X2', buyVenue: 'derive', sellVenue: 'olive', flags: ['direction_limited'] }),
-      sig({ pairKey: 'X3', flags: ['price_distortion'] }),
+      sig({ pairKey: 'X3', flags: ['one_sided'] }),
     ]);
     expect(fetchMock.mock.calls).toHaveLength(0);
     await alerter.process([sig({ pairKey: 'X4', expectedTotalNetUsdc: null })]);

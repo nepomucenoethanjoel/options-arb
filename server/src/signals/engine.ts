@@ -14,6 +14,7 @@ import {
   type Venue,
 } from '@options-arb/shared';
 import { feeModels, type VenueFeeModel } from './fees';
+import { pairCapitalUsd } from './margin';
 import { bestOliveClip, oliveCapacityCap, oliveExecutionImpact, type OliveCustody } from './olive';
 
 export interface SignalConfig {
@@ -28,6 +29,11 @@ export interface SignalConfig {
   oliveFeePremiumPct: number;
   solanaFeeUsdc: number;
   capitalBorrowRateApr: number;
+  /** What the drag is charged on: 'margin' (long premium + the short's initial margin, row 108) or 'collateral'
+   *  (full collateral on every pair). Unset = 'collateral', the basis of the recorded golden cycle. */
+  capitalBasis?: 'margin' | 'collateral';
+  /** Hypercall taker + settlement fee, bp of notional; unset = the published 6.5 (row 38). */
+  hypercallFeeBps?: number;
   /** Per-pool available liquidity in USD (fallback estimate). Each call locks
    * 1 underlying of pool collateral, each put locks K USDC — the pool is the
    * binding size constraint, not the Derive book. Superseded per-kind by
@@ -48,16 +54,14 @@ export interface SignalConfig {
 /**
  * Burst-persistence gate: only rows a user could actually capture are worth
  * charting at 1/min. LP-only directions (writing to the Olive pool is an LP
- * role) and price-distorted books (edge is book noise) drop to the 10-min
- * full-sweep floor.
+ * role) drop to the 10-min full-sweep floor.
  */
 export function isPersistWorthy(s: Signal): boolean {
   return (
     (s.isOpportunity || s.isProfitable) &&
     s.maxExecutableSize != null &&
     s.maxExecutableSize > 0 &&
-    !s.flags.includes('direction_limited') &&
-    !s.flags.includes('price_distortion')
+    !s.flags.includes('direction_limited')
   );
 }
 
@@ -207,22 +211,24 @@ function evaluatePair(
   // Admitted on price alone (crossesSingleMaker): the mark-IV spread below is negative.
   if (ivInverted) flag('iv_inverted');
 
-  // ── Book-venue liquidity gating (each non-AMM leg) ──────────────────────
+  // ── Book-venue liquidity gating (each non-AMM leg, on the side it trades) ──
+  // The buy leg lifts its venue's ask and the sell leg hits the other's bid, so each leg is judged on
+  // that side and its size only: an RFQ maker's bid with no usable ask fills at the bid (row 108).
+  // wide_book is informational — the pair is priced at the executable touch, and a dislocated
+  // book is price_distortion's job (mid vs mark).
   for (const v of pair) {
     if (isAmm(v)) continue;
     const q = row.legs[v]!.quote!;
     const bid = positive(q.bid);
     const ask = positive(q.ask);
-    if (bid != null && ask != null) {
-      const mid = (bid + ask) / 2;
-      if (VENUE_SPECS[v].sizeUnpublished) flag('size_unknown');
-      else if ((q.bidSize ?? 0) < cfg.minBookSize || (q.askSize ?? 0) < cfg.minBookSize) flag('thin_book');
-      if (mid > 0 && (ask - bid) / mid > cfg.maxRelBookWidth) flag('wide_book');
-    } else if (bid != null || ask != null) {
-      flag('one_sided');
-    } else {
-      flag('no_book');
+    const [touch, touchSize] = v === buy ? [ask, q.askSize] : [bid, q.bidSize];
+    if (touch == null) {
+      flag(bid != null || ask != null ? 'one_sided' : 'no_book');
+      continue;
     }
+    if (VENUE_SPECS[v].sizeUnpublished) flag('size_unknown');
+    else if ((touchSize ?? 0) < cfg.minBookSize) flag('thin_book');
+    if (bid != null && ask != null && (ask - bid) / ((ask + bid) / 2) > cfg.maxRelBookWidth) flag('wide_book');
   }
   for (const v of pair) {
     if (!isAmm(v) && row.legs[v]!.quote!.ts < now - cfg.staleQuoteMs) flag('stale');
@@ -283,7 +289,15 @@ function evaluatePair(
   // the short leg's margin, but the full-collateral drag is charged on every
   // pair — understating attractiveness rather than overstating it.
   const collateral = row.kind === 'call' ? (spot ?? row.strike) : row.strike;
-  const capitalCostUsdc = collateral * cfg.capitalBorrowRateApr * tau;
+  // The drag's base (row 108): a hedged pair locks the long premium plus the short's initial margin,
+  // never more than full collateral on the short.
+  const capitalUsdc =
+    cfg.capitalBasis === 'margin' && spot != null && spot > 0 && sellLegPrice != null
+      ? pairCapitalUsd(sell, buyLegPrice, collateral, {
+          underlying: row.underlying, kind: row.kind, spot, strike: row.strike, mark: sellLegPrice, tauYears: tau, vol: sq.iv ?? null,
+        })
+      : collateral;
+  const capitalCostUsdc = capitalUsdc * cfg.capitalBorrowRateApr * tau;
 
   // ── Profit estimate: executable prices, held-to-expiry convergence ──────
   // Mismatched legs (different strike or expiry — interpolated / offset
@@ -408,7 +422,7 @@ function evaluatePair(
 
   // Annualized ROI on the locked collateral — comparable across expiries.
   const roiApyPct =
-    netAfterCapitalUsdc != null && collateral > 0 && tau > 0 ? (netAfterCapitalUsdc / collateral) / tau * 100 : null;
+    netAfterCapitalUsdc != null && capitalUsdc > 0 && tau > 0 ? (netAfterCapitalUsdc / capitalUsdc) / tau * 100 : null;
 
   // ~1σ settlement basis risk: |delta|·S·σ·sqrt(window / 1yr) per unit, the
   // window being the longer of the two venues' settlement averaging windows.
@@ -452,8 +466,8 @@ function evaluatePair(
       if (Math.abs(refMark - selfReprice) > Math.max(0.3, 0.05 * Math.abs(refMark))) flag('iv_mark_inconsistent');
     }
   }
-  // Dislocated book: the mid sits far off the model curve, so any "edge"
-  // computed from executable prices is mostly book noise.
+  // Dislocated book: the reference leg's mid sits far off its own mark. Informational (row 108) — the
+  // prices are still executable; a quote far off the model is often the mispricing itself.
   if (bookVsMarkUsdc != null && grossEdgeUsdc != null) {
     if (Math.abs(bookVsMarkUsdc) > Math.max(1.0, 0.5 * Math.abs(grossEdgeUsdc))) flag('price_distortion');
   }

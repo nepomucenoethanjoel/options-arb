@@ -33,6 +33,8 @@ export interface FeeConfig {
   solanaFeeUsdc: number;
   /** Callput keeper execution fee per request, USDC (CALLPUT_EXECUTION_FEE_ETH × ETH spot). */
   callputExecutionFeeUsdc?: number;
+  /** Hypercall taker + settlement fee, bp of notional (HYPERCALL_FEE_BPS; 0 while waived). Unset = the published 6.5. */
+  hypercallFeeBps?: number;
 }
 
 /** Callput keeper fee per request, ETH: both of the owner's 2026-09-27 requests
@@ -82,11 +84,11 @@ export function feeModels(cfg: FeeConfig): Partial<Record<Venue, VenueFeeModel>>
       },
       perOrder: 0,
     },
-    // Hypercall (docs venue-rules/fees): 0% today; the published schedule is
-    // 5 bps taker + 1.5 bps settlement. Charged at the published rates on
-    // index notional (base UNVERIFIED) — conservative while fees are waived.
+    // Hypercall (docs venue-rules/fees): the published schedule is 5 bps taker + 1.5 bps
+    // settlement on index notional (base UNVERIFIED); waived today — the order ticket reads
+    // "Fees 0%" (2026-12-13), so HYPERCALL_FEE_BPS defaults to 0 (rows 38, 108).
     hypercall: {
-      perContract: ({ notional }) => notional * 0.0005 + notional * 0.00015,
+      perContract: ({ notional }) => (notional * (cfg.hypercallFeeBps ?? 6.5)) / 10_000,
       perOrder: 0,
     },
     // Deribit: taker 0.03% of underlying per contract —

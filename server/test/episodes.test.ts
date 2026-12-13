@@ -40,7 +40,8 @@ describe('classifyPair', () => {
   });
   it('nothing on blocked books, LP-only direction or no quoted profit', () => {
     expect(classifyPair(pair({ flags: ['no_book'] }))).toBeNull();
-    expect(classifyPair(pair({ flags: ['single_maker'] }))).toBeNull();
+    expect(classifyPair(pair({ flags: ['indicative_quote'] }))).toBeNull();
+    expect(classifyPair(pair({ flags: ['single_maker'] }))).toBe('headline');
     expect(classifyPair(pair({ flags: ['direction_limited'] }))).toBeNull();
     expect(classifyPair(pair({ totalNetUsdc: 0 }))).toBeNull();
     expect(classifyPair(pair({ netAfterCapitalUsdc: -1 }))).toBeNull();

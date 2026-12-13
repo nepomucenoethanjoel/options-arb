@@ -401,6 +401,8 @@ export class Orchestrator extends EventEmitter {
             oliveFee: `min(${this.cfg.oliveFeeNotionalBps} bps notional, ${this.cfg.oliveFeePremiumPct}% premium)`,
             solanaFeeUsdc: this.cfg.solanaFeeUsdc,
             capitalBorrowRateApr: this.cfg.capitalBorrowRateApr,
+            capitalBasis: this.cfg.capitalBasis,
+            hypercallFeeBps: this.cfg.hypercallFeeBps,
           },
           volPinnedAt: this.olive.isVolLive() ? null : this.volPinnedAt,
         },
@@ -440,6 +442,7 @@ export class Orchestrator extends EventEmitter {
       oliveFeePremiumPct: this.cfg.oliveFeePremiumPct,
       solanaFeeUsdc: this.cfg.solanaFeeUsdc,
       callputExecutionFeeUsdc: ethUsd != null && ethUsd > 0 ? this.cfg.callputExecutionFeeEth * ethUsd : undefined,
+      hypercallFeeBps: this.cfg.hypercallFeeBps,
     };
   }
 
@@ -583,6 +586,7 @@ export class Orchestrator extends EventEmitter {
           staleQuoteMs: this.staleQuoteMs(),
           ...this.feeConfig(),
           capitalBorrowRateApr: this.cfg.capitalBorrowRateApr,
+          capitalBasis: this.cfg.capitalBasis,
           // Live pool capacity from the market file wins; config pins are the fallback.
           poolLiquidityUsdByAsset: (() => {
             const map = { ...this.cfg.olivePoolLiquidityUsd };

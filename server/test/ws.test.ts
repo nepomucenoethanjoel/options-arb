@@ -250,6 +250,16 @@ describe('buildKpis — pool-aware Σ', () => {
     expect(k.executableProfitableCount).toBe(3);
   });
 
+  it('book-to-book pairs share no pool: each contract adds in full beside its Olive pool\'s best (row 108)', () => {
+    const rows = [
+      sig('NVDA-20261216-127-P', 'NVDA', { buyVenue: 'derive', sellVenue: 'hypercall', totalNetUsdc: 14 }),
+      sig('NVDA-20261216-128-P', 'NVDA', { buyVenue: 'derive', sellVenue: 'hypercall', totalNetUsdc: 13 }),
+      sig('NVDA-20261216-130-C', 'NVDA', { totalNetUsdc: 5 }), // Olive pool
+      sig('NVDA-20261216-135-C', 'NVDA', { totalNetUsdc: 3 }), // same Olive pool — must NOT add
+    ];
+    expect(buildKpis(rows).totalExecutableUsd).toBe(32);
+  });
+
   it('a pool whose best clip loses at the expected fill contributes nothing (live 2026-10-27 regression)', () => {
     // Live: every BTC/ZEC row was quote-profitable but priced at a loss by
     // the marginal-fill model; Σ headlined −$16.87 and the count read 28.
@@ -265,11 +275,11 @@ describe('buildKpis — pool-aware Σ', () => {
     expect(k.topExecutable.map((s) => s.pairKey)).toEqual(['ETH-20261106-2200-P']);
   });
 
-  it('keeps untradeable and price-distorted rows out of the headline', () => {
+  it('keeps untradeable rows out of the headline', () => {
     const rows = [
       sig('SOL-20261030-100-C', 'SOL', { totalNetUsdc: 50, flags: ['stale'] }),
-      sig('SOL-20261030-110-C', 'SOL', { totalNetUsdc: 40, flags: ['wide_book'] }),
-      sig('SOL-20261030-120-C', 'SOL', { totalNetUsdc: 30, flags: ['price_distortion'] }),
+      sig('SOL-20261030-110-C', 'SOL', { totalNetUsdc: 40, flags: ['one_sided'] }),
+      sig('SOL-20261030-120-C', 'SOL', { totalNetUsdc: 30, flags: ['no_book'] }),
       sig('SOL-20261030-125-C', 'SOL', { totalNetUsdc: 20, flags: ['fill_model_skipped'] }),
       sig('SOL-20261030-130-C', 'SOL', { totalNetUsdc: 2 }),
     ];

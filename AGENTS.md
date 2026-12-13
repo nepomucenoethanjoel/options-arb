@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 459 tests (incl. a golden
+1. **The verification stack is load-bearing.** 473 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -79,10 +79,14 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
   at σ·(1 + markup standing there) (adapter, account read via `decodeDemandSurface`);
   `expectedFillVwap` adds the order's push. Change it only with new chain evidence.
 - `server/src/adapters/{coincall,hypercall,callput,deribit,okx,gate,paradex,aevo}.ts` — extra listed venues
-  (`getChain`), enabled by `VENUES`; quote-level `flags` (`single_maker`,
-  `indicative_quote`) keep unproven venues out of headline totals. A pair whose only
-  blocking flag is `single_maker` still reaches the separate maker-quote alert lane
-  (`alerts.ts` `findMakerQuoteHits`, `MAKER_ALERT_*`, row 82) — never the KPI.
+  (`getChain`), enabled by `VENUES`; quote-level `flags` (`indicative_quote`) keep unproven venues out of headline totals;
+  `single_maker` is informational since row 108 (the owner fills RFQ makers at size). A
+  `single_maker` pair paying a multiple of the best route without a maker also posts on the
+  maker-quote alert lane (`alerts.ts` `findMakerQuoteHits`, `MAKER_ALERT_*`, row 82).
+- Capital drag (`CAPITAL_BASIS=margin`, `signals/margin.ts`, row 108): long premium + the short's
+  initial margin (Hypercall portfolio model; else Derive's standard margin), capped at full
+  collateral. Book flags read only the side each leg trades; `wide_book` and `price_distortion`
+  are informational.
 - Adding a venue: adapter with `getChain` + fixture test from a captured live
   response, a `VENUE_SPECS` entry, a fee model, a raw fetcher in
   `handcheck-books.ts`, and DATA_SOURCES rows — same commit.
@@ -113,7 +117,8 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
 - `test/golden.test.ts` — replays a recorded live Olive × Derive cycle; any
   change to those numbers fails it (re-record only with evidence).
 - `server/src/api/server.ts` — REST + WS + `buildKpis` (pool-aware Σ takes
-  `min(quoted, expected)` per clip — the honest headline).
+  `min(quoted, expected)` per clip — the honest headline; one best clip per Olive pool, every
+  book-to-book contract in full).
 - Olive's market file (`marketFile.ts`) is the primary live data source;
   `.env` pins are fallbacks only.
 

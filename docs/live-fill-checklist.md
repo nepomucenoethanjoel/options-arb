@@ -1,8 +1,9 @@
 # Live-fill checklist (lifting `single_maker` / `indicative_quote`)
 
-Hypercall quotes carry `single_maker` and Callput quotes carry
-`indicative_quote`. Both flags are headline-blocking because nobody has yet
-proven that a fill matches the quote the app shows. **No code removes either
+Callput quotes carry `indicative_quote`, headline-blocking because nobody has yet
+proven that a fill matches the quote the app shows. Hypercall's `single_maker`
+was lifted on 2026-12-13 by the owner's fills at size (DATA_SOURCES row 108); it
+stays on the pair as an informational flag. **No code removes either
 flag until one real minimum-size round trip on that venue is recorded in
 `DATA_SOURCES.md`** (AGENTS.md rules 2 and 3).
 

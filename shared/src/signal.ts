@@ -2,16 +2,20 @@ import type { Signal } from './types';
 
 /** Flags that make a row's quoted prices untradeable as shown. */
 export const NON_EXECUTABLE_FLAGS: ReadonlySet<string> = new Set([
-  'no_book', 'one_sided', 'thin_book', 'wide_book', 'stale', 'mismatched_legs', 'trading_cutoff',
+  // one_sided / thin_book are judged on the side each leg trades; wide_book is informational (row 108).
+  'no_book', 'one_sided', 'thin_book', 'stale', 'mismatched_legs', 'trading_cutoff',
   // The venue trades this leg only inside a spread (Callput, DATA_SOURCES row 87): a single-option quote is not a fill.
   'spread_only',
 ]);
 
 /** Flags that keep a row out of headline totals/counts (still shown in the table). */
 export const HEADLINE_BLOCKING_FLAGS: ReadonlySet<string> = new Set([
-  ...NON_EXECUTABLE_FLAGS, 'price_distortion', 'fill_model_skipped',
-  // Unproven fillability: lifted per venue only with live-fill evidence.
-  'single_maker', 'indicative_quote',
+  // price_distortion (a book far off its own mark) is informational since 2026-12-13: that book is the
+  // mispricing — the owner sold 500 ANT 110-P into a Derive bid far over its mark (row 108).
+  ...NON_EXECUTABLE_FLAGS, 'fill_model_skipped',
+  // Unproven fillability: lifted per venue only with live-fill evidence. single_maker was lifted on
+  // 2026-12-13: the owner fills one maker's RFQ quotes at size (row 108).
+  'indicative_quote',
   // A venue the user cannot trade (REFERENCE_VENUES): shown for reference, never headline.
   'reference_venue',
   // A venue that publishes no quote size (Callput): tradable, but the clip is unknown.

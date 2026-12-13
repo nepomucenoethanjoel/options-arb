@@ -9,6 +9,8 @@
  */
 import { bsPrice, impliedVol } from '@options-arb/shared';
 import { loadConfig } from '../config';
+import { hypercallShortMargin } from '../signals/hypercallMargin';
+import { standardShortInitialMargin } from '../signals/margin';
 
 const APP = process.env.APP_URL ?? 'http://127.0.0.1:8799';
 const BOOK_VENUES = ['derive', 'coincall', 'hypercall', 'callput', 'deribit', 'okx', 'gate', 'paradex', 'aevo'] as const;
@@ -150,7 +152,7 @@ async function paradexRaw(symbol: string): Promise<RawQuote> {
 }
 
 /** Taker fee per contract, written from the venue docs (not fees.ts). */
-function feeOf(venue: BookVenue, legPrice: number | null, spot: number, underlying: string, kind: string, strike: number, tteDays: number, deriveBps: number, side: 'buy' | 'sell'): number {
+function feeOf(venue: BookVenue, legPrice: number | null, spot: number, underlying: string, kind: string, strike: number, tteDays: number, deriveBps: number, side: 'buy' | 'sell', hypercallBps = 6.5): number {
   if (venue === 'derive') {
     const f = spot * (deriveBps / 10_000);
     return legPrice != null && legPrice > 0 ? Math.min(f, 0.125 * legPrice) : f;
@@ -186,7 +188,7 @@ function feeOf(venue: BookVenue, legPrice: number | null, spot: number, underlyi
     const intrinsic = Math.max(0, kind === 'call' ? spot - strike : strike - spot);
     return trade + Math.min(spot * 0.00015, 0.125 * intrinsic);
   }
-  if (venue === 'hypercall') return spot * (5 + 1.5) / 10_000; // published 5 bps taker + 1.5 bps settlement
+  if (venue === 'hypercall') return spot * hypercallBps / 10_000; // HYPERCALL_FEE_BPS: 0 while waived, published 5 + 1.5
   if (venue === 'callput') {
     const capped = (bps: number) => (legPrice != null && legPrice > 0 ? Math.min(spot * bps / 10_000, 0.125 * legPrice) : spot * bps / 10_000);
     return capped(side === 'buy' ? 6 : 3) + capped(2);
@@ -282,10 +284,19 @@ async function main() {
     if (vol != null) indexGap = Math.max(0, exit - bsPrice({ ...base, forward: lvlB, vol }));
   }
   const costs =
-    feeOf(buy, entry, spot, row.underlying, row.kind, row.strike, tteDays, cfg.deriveTakerFeeBps, 'buy') +
-    feeOf(sell, exit, spot, row.underlying, row.kind, row.strike, tteDays, cfg.deriveTakerFeeBps, 'sell');
+    feeOf(buy, entry, spot, row.underlying, row.kind, row.strike, tteDays, cfg.deriveTakerFeeBps, 'buy', cfg.hypercallFeeBps) +
+    feeOf(sell, exit, spot, row.underlying, row.kind, row.strike, tteDays, cfg.deriveTakerFeeBps, 'sell', cfg.hypercallFeeBps);
   const collateral = row.kind === 'call' ? spot : row.strike;
-  const capital = collateral * cfg.capitalBorrowRateApr * tau;
+  // Margin basis (row 108): long premium + the short's initial margin (Hypercall: its portfolio model at the
+  // venue's mark IV; others: Derive's standard rule), capped at full collateral.
+  const sellIv = row.legs[sell].quote.iv;
+  const shortIm =
+    exit == null ? null
+      : sell === 'hypercall' && sellIv != null && sellIv > 0
+        ? hypercallShortMargin({ spot, strike: row.strike, kind: row.kind, tauYears: tau, vol: sellIv }).imUsd
+        : standardShortInitialMargin(row.underlying, row.kind, spot, row.strike, exit);
+  const capitalBase = cfg.capitalBasis === 'margin' && shortIm != null ? Math.max(0, entry ?? 0) + Math.min(shortIm, collateral) : collateral;
+  const capital = capitalBase * cfg.capitalBorrowRateApr * tau;
   const netAfterCapital = gross != null ? gross - (indexGap ?? 0) - costs - capital : null;
   // A quoted side with no published size (Callput) counts as size 0 — no clip total.
   const size = bq.ask != null && sq.bid != null ? Math.min(bq.askSize ?? 0, sq.bidSize ?? 0) : null;

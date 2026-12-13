@@ -143,6 +143,14 @@ describe('computeSignals — profit estimates', () => {
     expect(s.isProfitable).toBe(false);
   });
 
+  it("capitalBasis 'margin' charges the drag on the long premium + the short's initial margin (row 108)", () => {
+    const [s] = computeSignals([row(deriveQuote(), oliveQuote())], { ...cfg, capitalBasis: 'margin' }, NOW);
+    // Derive ETH short 2900C at spot 3000: max(0.15 − 0, 0.13)·3000 + bid 79 = 529; + Olive premium 70
+    const capital = (70 + 529) * 0.08 * (30 / 365);
+    expect(s.capitalCostUsdc).toBeCloseTo(capital, 4);
+    expect(s.roiApyPct).toBeCloseTo((s.netAfterCapitalUsdc! / 599) / (30 / 365) * 100, 1);
+  });
+
   it('flags profitable when gross edge beats costs + drag', () => {
     const [s] = computeSignals([row(deriveQuote({ bid: 100, ask: 104, mark: 102 }), oliveQuote(70))], cfg, NOW);
     // gross 30; costs 1.7; capital 19.73 → net ≈ +8.57
@@ -394,9 +402,9 @@ describe('isPersistWorthy — 1/min burst-persistence gate', () => {
     expect(isPersistWorthy(sig({ isOpportunity: true, isProfitable: false }))).toBe(true);
   });
 
-  it('drops LP-only directions and price-distorted books to the 10-min floor', () => {
+  it('drops LP-only directions to the 10-min floor; a distorted book still charts (row 108)', () => {
     expect(isPersistWorthy(sig({ buyVenue: 'derive', sellVenue: 'olive', flags: ['direction_limited'] }))).toBe(false);
-    expect(isPersistWorthy(sig({ flags: ['price_distortion'] }))).toBe(false);
+    expect(isPersistWorthy(sig({ flags: ['price_distortion'] }))).toBe(true);
   });
 
   it('drops zero/null-size and uninteresting rows', () => {
@@ -718,14 +726,28 @@ describe('computeSignals — N venues (best vol-consistent pair per contract)', 
     expect(o.flags).not.toContain('settlement_asset_mismatch');
   });
 
-  it('applies book-quality flags to every book leg', () => {
+  it('judges each book leg on the side it trades (row 108)', () => {
     const [s] = computeSignals([rowN({ derive: deriveQuote(), coincall: coincallQuote({ bid: null }) })], cfgN, NOW);
-    expect(s.flags).toContain('one_sided');
+    const pairs = [s, ...(s.alternatives ?? [])];
+    // Buying at Coincall's ask never needs its missing bid …
+    for (const p of pairs.filter((p) => p.buyVenue === 'coincall')) expect(p.flags).not.toContain('one_sided');
+    // … selling into it does.
+    const sellCoincall = pairs.filter((p) => p.sellVenue === 'coincall');
+    for (const p of sellCoincall) expect(p.flags).toContain('one_sided');
+  });
+
+  it("thin_book reads only the traded side's size", () => {
+    const thinBid = coincallQuote({ bidSize: 0.01 });
+    const [s] = computeSignals([rowN({ derive: deriveQuote(), coincall: thinBid })], cfgN, NOW);
+    for (const p of [s, ...(s.alternatives ?? [])]) {
+      if (p.buyVenue === 'coincall') expect(p.flags).not.toContain('thin_book');
+      if (p.sellVenue === 'coincall') expect(p.flags).toContain('thin_book');
+    }
   });
 });
 
 describe('computeSignals — venue quote flags', () => {
-  it('carries a leg quote flag (single_maker) into the pair and keeps it out of the headline', () => {
+  it('carries a leg quote flag (single_maker) into the pair without blocking the headline (RFQ fills, row 108)', () => {
     const hq: OptionQuote = { ...deriveQuote(), venue: 'hypercall', instrumentId: 'ETH-20261030-2900-C', bid: 48, ask: 50, iv: 0.5, flags: ['single_maker'] };
     const r: MatchRow = {
       ...row(null, null),
@@ -738,6 +760,20 @@ describe('computeSignals — venue quote flags', () => {
     expect([s.buyVenue, s.sellVenue]).toEqual(['hypercall', 'derive']);
     expect(s.flags).toContain('single_maker');
     expect(s.isProfitable).toBe(true);
+    expect(isHeadlineProfitable(s)).toBe(true);
+  });
+
+  it('indicative_quote still keeps a pair out of the headline', () => {
+    const hq: OptionQuote = { ...deriveQuote(), venue: 'hypercall', instrumentId: 'ETH-20261030-2900-C', bid: 48, ask: 50, iv: 0.5, flags: ['indicative_quote'] };
+    const r: MatchRow = {
+      ...row(null, null),
+      legs: {
+        derive: { venue: 'derive', instrumentId: 'd', quote: deriveQuote() },
+        hypercall: { venue: 'hypercall', instrumentId: 'h', quote: hq },
+      },
+    };
+    const [s] = computeSignals([r], cfg, NOW);
+    expect(s.flags).toContain('indicative_quote');
     expect(isHeadlineProfitable(s)).toBe(false);
   });
 });
@@ -776,10 +812,10 @@ describe('computeSignals — venues that publish no size (Callput, row 86)', () 
     expect(s.score).toBeCloseTo(s.netAfterCapitalUsdc! * 0.4, 2); // non-executable discount
   });
 
-  it('a wide Callput quote is still wide_book', () => {
+  it('a wide Callput quote is still wide_book — informational; size_unknown keeps it out of the headline', () => {
     const [s] = computeSignals([r(callput({ bid: 40, ask: 120 }))], cfg, NOW);
     expect(s.flags).toContain('wide_book');
-    expect(s.isOpportunity).toBe(false);
+    expect(isHeadlineProfitable(s)).toBe(false);
   });
 });
 

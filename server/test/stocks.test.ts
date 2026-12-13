@@ -37,13 +37,14 @@ describe('per-underlying headline blocks', () => {
     expect(underlyingFlags([sig()], 'TSLA', open, cfg)[0]!.flags).not.toContain('market_closed');
   });
 
-  it('outside the session, a pair whose venues both trade stock options around the clock stays open (Derive, Hypercall)', () => {
-    const nvda = sig({ pairKey: 'NVDA-20261216-130-P', buyVenue: 'derive', sellVenue: 'hypercall', flags: ['single_maker'], alternatives: [{ buyVenue: 'derive', sellVenue: 'olive', flags: [] }, { buyVenue: 'paradex', sellVenue: 'hypercall', flags: [] }] as unknown as Signal['alternatives'] });
+  it('outside the session, a pair whose venues both trade stock options around the clock stays open (Derive, Hypercall, Paradex)', () => {
+    const nvda = sig({ pairKey: 'NVDA-20261216-130-P', buyVenue: 'derive', sellVenue: 'hypercall', flags: ['single_maker'], alternatives: [{ buyVenue: 'derive', sellVenue: 'olive', flags: [] }, { buyVenue: 'paradex', sellVenue: 'hypercall', flags: [] }, { buyVenue: 'callput', sellVenue: 'derive', flags: [] }] as unknown as Signal['alternatives'] });
     const sunday = Date.UTC(2026, 11, 13, 7, 47); // 02:47 ET, when Derive printed NVDA option trades
     const [s] = underlyingFlags([nvda], 'TSLA', sunday, cfg);
     expect(s!.flags).toEqual(['single_maker']);
     expect(s!.alternatives![0]!.flags).toContain('market_closed'); // Olive: no fill seen outside the session
-    expect(s!.alternatives![1]!.flags).toContain('market_closed'); // Paradex: same
+    expect(s!.alternatives![1]!.flags).not.toContain('market_closed'); // Paradex: NVDA fills Sat/Sun (row 108)
+    expect(s!.alternatives![2]!.flags).toContain('market_closed'); // Callput: its stock options don't trade then (row 64)
   });
 
   it('an Olive leg on a wrapper market (TSLAX for TSLA, PAXG for XAUT) carries wrapper_basis; non-Olive pairs do not', () => {
