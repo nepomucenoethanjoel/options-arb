@@ -148,6 +148,10 @@ what the data showed when it was checked.
   off the spot oracle (parity forward ~7230): Derive calls are rich and puts cheap by the same ~67 points.
   Derive US500/US100/WTI quotes now carry `wrapper_basis`; check forwards (parity) before trusting any
   cross between a futures-settled and a spot-settled product.
+- **Weekend stock crosses were hidden (row 107).** `market_closed` blocked every stock pair outside the
+  NYSE session, but Derive's NVDA options fill every day and hour and Hypercall quotes and fills on
+  weekends. NVDA Dec-16 puts, buy Derive / sell Hypercall, were invisible on Sunday 2026-12-13. The flag
+  now follows each pair's venues.
 - **XAUT on OKX is spot gold, not the token (row 106).** XAUT Dec-11 3750-C: buy Derive 33.30 / sell OKX
   43.60 showed +$7.02 net, but OKX prices off XAU (3770.7) and Derive off XAUT (3754.0); on one level the
   gap took $8.69 of the $9.30 edge (net −$2.79). Wrapper pairs' net figures now subtract that level gap.

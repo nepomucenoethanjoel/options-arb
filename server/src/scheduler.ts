@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import {
   HEADLINE_BLOCKING_FLAGS,
   isUsEquitySessionOpen,
+  VENUE_SPECS,
   sampleSviSlice,
   type MatchRow,
   type MatchRowLite,
@@ -750,8 +751,9 @@ export function wrapperAmmQuote(
 }
 
 /**
- * Per-underlying headline blocks: stock rows outside the NYSE session
- * (market_closed), and Olive legs whose Olive market is a different
+ * Per-underlying headline blocks: outside the NYSE session, a stock pair with a
+ * venue that trades stocks only in the session (market_closed, VENUE_SPECS
+ * stockHours, row 107), and Olive legs whose Olive market is a different
  * instrument from the hedge's (wrapper_basis: TSLAX vs TSLA, PAXG vs XAUT).
  */
 export function underlyingFlags(
@@ -760,11 +762,13 @@ export function underlyingFlags(
   now: number,
   cfg: Pick<AppConfig, 'stockUnderlyings' | 'oliveSymbolMap'>,
 ): Signal[] {
-  const closed = (cfg.stockUnderlyings ?? []).includes(underlying) && !isUsEquitySessionOpen(now);
+  const outside = (cfg.stockUnderlyings ?? []).includes(underlying) && !isUsEquitySessionOpen(now);
   const wrapped = (cfg.oliveSymbolMap?.[underlying] ?? underlying) !== underlying;
-  if (!closed && !wrapped) return signals;
+  if (!outside && !wrapped) return signals;
+  const closed = (p: { buyVenue: string | null; sellVenue: string | null }) =>
+    outside && (p.buyVenue == null || p.sellVenue == null || [p.buyVenue, p.sellVenue].some((v) => VENUE_SPECS[v as Venue]?.stockHours !== 'always'));
   const add = <T extends { flags: string[]; buyVenue: string | null; sellVenue: string | null }>(p: T): T => {
-    const extra = [...(closed ? ['market_closed'] : []), ...(wrapped && (p.buyVenue === 'olive' || p.sellVenue === 'olive') ? ['wrapper_basis'] : [])];
+    const extra = [...(closed(p) ? ['market_closed'] : []), ...(wrapped && (p.buyVenue === 'olive' || p.sellVenue === 'olive') ? ['wrapper_basis'] : [])];
     return extra.length ? { ...p, flags: [...new Set([...p.flags, ...extra])] } : p;
   };
   return signals.map((s) => ({ ...add(s), alternatives: s.alternatives?.map(add) }));

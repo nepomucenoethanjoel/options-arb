@@ -47,8 +47,9 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
   - **US500 / US100 / WTI quotes carry `wrapper_basis` (row 105):** they're priced off the assigned
     future (US500 Dec-18 forward 7296.8 vs the 7224 index and Hypercall's ~7230), so a cross against
     a spot-settled venue (Hypercall, Paradex) is a futures-basis position, not an arbitrage.
-  - RWA markets trade 23/5 (Sun 17:00 ET → Fri 16:00 ET); no weekend,
-    holiday or early-close expiries; forward and vols frozen while closed.
+  - Docs: RWA markets trade 23/5 (Sun 17:00 ET → Fri 16:00 ET); no weekend,
+    holiday or early-close expiries. In practice NVDA options fill every day and hour,
+    weekends included (row 107), so Derive stock pairs are not `market_closed` off-session.
 - **ANT (Anthropic, Nasdaq since 2026-11-19; row 102):** listed ~2026-11-22, expiries 21:00 UTC
   (16:00 ET); index tracks Hyperliquid's `xyz:ANT` oracle within ~0.1% (Block Scholes feed). The
   2026-12-04 settlement (125.51) matched a 2–5-min closing average of the Nasdaq price — consistent
@@ -123,7 +124,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 - **Flags:** one maker per instrument → `single_maker` (headline-blocking).
   These pairs reach the **maker-quote alert lane** instead (row 82).
 - **Fees (row 38):** 0% today; modelled at the published 5 bp taker + 1.5 bp settlement.
-- **Expiry:** crypto 08:00 UTC; stocks 21:00 UTC.
+- **Expiry:** crypto 08:00 UTC; stocks 21:00 UTC. Trades stock options outside the NYSE session
+  (the owner's ANT fills on a Saturday; row 107).
 - **Index symbols (row 105):** the app's US500 / US100 rows read Hypercall's `SP500` / `XYZ100`
   (Hyperliquid xyz oracles; 7219.2 / 26452 vs Derive 7219.3 / 26455 and Paradex 7219.4 / 26454 on
   2026-12-09). Hypercall's WTI expires 21:00, Derive's 19:30, so they never match.
