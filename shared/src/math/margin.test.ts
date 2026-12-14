@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { hypercallShortMargin, markValue, planHedgedShort, standardShortMaintenanceMargin } from './margin';
+
+const tau = 3.21 / 365;
+
+describe('Hypercall margin vs the owner ticket (row 108)', () => {
+  it('NVDA-20261216-128-C, 200 short at mark IV 64%: IM $3,480.47, MM $2,958.40 for 200', () => {
+    const m = hypercallShortMargin({ spot: 128.01, strike: 128, kind: 'call', tauYears: tau, vol: 0.64 });
+    expect(200 * m.imUsd).toBeCloseTo(3480.47, -1);
+    expect(200 * m.mmUsd).toBeCloseTo(2958.4, -1);
+  });
+});
+
+describe('Derive standard maintenance (docs example 2: 2 × ETH 2400-P, spot 2000, mark 430 → −$1220)', () => {
+  it('takes the smaller of the strike and spot legs', () => {
+    expect(2 * standardShortMaintenanceMargin('ETH', 'put', 2000, 2400, 430)).toBeCloseTo(1220, 6);
+  });
+});
+
+describe('planHedgedShort', () => {
+  const base = {
+    sellVenue: 'hypercall' as const, underlying: 'NVDA', kind: 'put' as const, spot: 127.97, strike: 128, tauYears: tau, vol: 0.641,
+    sellPrice: 3.5875, hedgePrice: 3.24, feesPerContract: 0.038, contracts: 600, capital: 23_000,
+  };
+  it('sizes on initial margin net of the sale credit plus the hedge', () => {
+    const p = planHedgedShort(base)!;
+    const mark = markValue('put', 127.97, 128, tau, 0.641);
+    expect(p.capitalPerContract).toBeCloseTo(p.imPerContract - (3.5875 - mark) + 3.24 + 0.038, 9);
+    expect(p.maxContracts).toBe(Math.floor(23_000 / p.capitalPerContract));
+    expect(p.shortVenueDeposit).toBeCloseTo(23_000 - 600 * 3.278, 6);
+    expect(p.edgePerContract).toBeCloseTo(0.3095, 9);
+  });
+  it('a short put liquidates on a fall: at the level, equity = maintenance', () => {
+    const p = planHedgedShort(base)!;
+    expect('spot' in p.liquidationNow).toBe(true);
+    const s = (p.liquidationNow as { spot: number }).spot;
+    expect(s).toBeGreaterThan(95);
+    expect(s).toBeLessThan(110);
+    const eq = p.shortVenueDeposit + 600 * (3.5875 - markValue('put', s, 128, tau, 0.641));
+    expect(eq).toBeCloseTo(600 * hypercallShortMargin({ spot: s, strike: 128, kind: 'put', tauYears: tau, vol: 0.641 }).mmUsd, 2);
+  });
+  it('more contracts on the same capital liquidate closer to spot; a short call on a rally', () => {
+    const a = planHedgedShort({ ...base, contracts: 500 })!.liquidationNow as { spot: number };
+    const b = planHedgedShort({ ...base, contracts: 800 })!.liquidationNow as { spot: number };
+    expect(b.spot).toBeGreaterThan(a.spot);
+    const c = planHedgedShort({ ...base, kind: 'call', sellPrice: 3.54, hedgePrice: 3.2 })!.liquidationNow as { spot: number };
+    expect(c.spot).toBeGreaterThan(127.97);
+  });
+  it('flags a size the capital cannot carry, and uses Derive standard margin off Hypercall', () => {
+    expect(planHedgedShort({ ...base, contracts: 5_000 })!.liquidationNow).toEqual({ belowNow: true });
+    expect(planHedgedShort({ ...base, sellVenue: 'derive' })!.model).toBe('derive_standard');
+  });
+});
