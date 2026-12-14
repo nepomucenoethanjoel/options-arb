@@ -7,5 +7,6 @@ export * from './math/svi';
 export * from './math/olive';
 export * from './math/oliveSurface';
 export * from './math/margin';
+export * from './math/hypercallAccount';
 export * from './bestVenue';
 export * from './marketHours';

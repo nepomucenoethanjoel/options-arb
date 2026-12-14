@@ -127,6 +127,9 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 - **Fees (rows 38, 108):** 0% today (`HYPERCALL_FEE_BPS=0`); published schedule 5 bp taker + 1.5 bp
   settlement — set 6.5 when Hypercall starts charging.
 - **Margin (rows 83, 108):** the capital drag on a Hypercall short uses its portfolio model.
+- **Account read (row 109):** `/portfolio?wallet=` is public, read-only and CORS-open; `span_margin` holds the
+  requirements (IM = max(scanning, floor) + overlay, MM = 0.85·IM), `margin_summary` the headroom. The
+  dashboard's account panel reads it from the browser with the owner's address kept there.
 - **Expiry:** crypto 08:00 UTC; stocks 21:00 UTC. Trades stock options outside the NYSE session
   (the owner's ANT fills on a Saturday; row 107).
 - **Index symbols (row 105):** the app's US500 / US100 rows read Hypercall's `SP500` / `XYZ100`

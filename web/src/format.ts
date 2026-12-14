@@ -1,3 +1,4 @@
+import type { Liquidation } from '@options-arb/shared';
 /** Fraction (0.55) → "55.0%". */
 export function pct(v: number | null | undefined, dp = 1): string {
   return v == null ? '–' : `${(v * 100).toFixed(dp)}%`;
@@ -52,3 +53,23 @@ export const HEALTH_COLORS: Record<string, string> = {
   error: 'var(--bad)',
   unknown: 'var(--muted)',
 };
+
+/** A liquidation level with its move from spot. */
+export function liqText(l: Liquidation, spot: number): string {
+  if ('belowNow' in l) return 'below MM now';
+  if ('none' in l) return 'none';
+  return `${l.spot.toFixed(2)} (${((l.spot / spot - 1) * 100).toFixed(1)}%)`;
+}
+
+export function pctText(p: number): string {
+  if (p < 0.0001) return '< 0.01%';
+  return `${(p * 100).toFixed(p < 0.01 ? 2 : p < 0.1 ? 1 : 0)}%`;
+}
+
+export function sigmaText(l: Liquidation): string {
+  return 'sigmas' in l ? `${l.sigmas.toFixed(1)}σ` : '–';
+}
+
+export function touchText(l: Liquidation): string {
+  return 'touchProb' in l ? pctText(l.touchProb) : '–';
+}
