@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 473 tests (incl. a golden
+1. **The verification stack is load-bearing.** 479 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -83,9 +83,11 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
   `single_maker` is informational since row 108 (the owner fills RFQ makers at size). A
   `single_maker` pair paying a multiple of the best route without a maker also posts on the
   maker-quote alert lane (`alerts.ts` `findMakerQuoteHits`, `MAKER_ALERT_*`, row 82).
-- Capital drag (`CAPITAL_BASIS=margin`, `signals/margin.ts`, row 108): long premium + the short's
+- Capital drag (`CAPITAL_BASIS=margin`, `shared/src/math/margin.ts`, row 108): long premium + the short's
   initial margin (Hypercall portfolio model; else Derive's standard margin), capped at full
-  collateral. Book flags read only the side each leg trades; `wide_book` and `price_distortion`
+  collateral. The same file's `planHedgedShort` drives the drawer's position calculator
+  (`web/src/components/PositionCalculator.tsx`): size, edge and liquidation level for selling on
+  the pair's sell venue with the hedge on its buy venue, prefilled from the cycle's quotes. Book flags read only the side each leg trades; `wide_book` and `price_distortion`
   are informational.
 - Adding a venue: adapter with `getChain` + fixture test from a captured live
   response, a `VENUE_SPECS` entry, a fee model, a raw fetcher in

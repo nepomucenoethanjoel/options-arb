@@ -16,9 +16,9 @@ describe('Derive standard initial margin', () => {
     expect(standardShortInitialMargin('ETH', 'put', 2000, 1600, 5)).toBeCloseTo(213, 6);
   });
   it('per-group parameters, the strictest group for an asset Derive does not list', () => {
-    expect(deriveStandardReq('NVDA')).toEqual({ maxSpot: 0.325, floor: 0.275 });
-    expect(deriveStandardReq('XAUT')).toEqual({ maxSpot: 0.15, floor: 0.13 });
-    expect(deriveStandardReq('ANT')).toEqual({ maxSpot: 0.375, floor: 0.325 });
+    expect(deriveStandardReq('NVDA')).toEqual({ maxSpot: 0.325, floor: 0.275, mm: 0.2 });
+    expect(deriveStandardReq('XAUT')).toEqual({ maxSpot: 0.15, floor: 0.13, mm: 0.09 });
+    expect(deriveStandardReq('ANT')).toEqual({ maxSpot: 0.375, floor: 0.325, mm: 0.25 });
   });
 });
 

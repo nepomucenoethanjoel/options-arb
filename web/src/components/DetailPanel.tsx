@@ -14,6 +14,7 @@ import { VENUE_ORDER, VENUE_SPECS, type MatchRow, type Signal } from '@options-a
 import { fetchHistory, fetchPair, type HistoryResponse } from '../api';
 import { daysTo, expiryLabel, fmtSize, num, pairLabel, pct, usd } from '../format';
 import { directionLabel, venueLabel } from '../venues';
+import { PositionCalculator } from './PositionCalculator';
 
 export function DetailPanel({
   pairKey,
@@ -196,6 +197,7 @@ export function DetailPanel({
                 <div className="kv-wide"><span className="k">Flags</span><span className="v flags">{signal.flags.join(' · ')}</span></div>
               )}
             </div>
+            <PositionCalculator signal={signal} row={row} />
             {signal.alternatives && signal.alternatives.length > 0 && (
               <>
                 <h3>Other venue pairs</h3>
