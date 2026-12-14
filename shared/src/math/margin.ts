@@ -1,5 +1,5 @@
 import type { OptionKind, Venue } from '../types';
-import { bsPrice, impliedVol } from './bs';
+import { bsPrice, impliedVol, normCdf } from './bs';
 
 /**
  * Hypercall portfolio-margin requirement for ONE short option contract held as
@@ -151,12 +151,19 @@ export interface HedgedShortInput {
   capital: number;
 }
 
-/** Where the short venue liquidates: equity (deposit + n·(sell − mark)) below n·maintenance. */
-export type Liquidation = { spot: number } | { none: true } | { belowNow: true };
+/**
+ * Where the short venue liquidates: equity (deposit + n·(sell − mark)) below n·maintenance. `sigmas` is
+ * the distance in one-σ moves to expiry, |ln(level/spot)| / (IV·√T); `touchProb` the chance spot reaches
+ * the level before expiry, 2·N(−sigmas) (driftless lognormal, reflection) — thin-tailed, so real gap
+ * and jump risk is larger; `endProb` the chance it ends beyond it, N(−sigmas).
+ */
+export type Liquidation = { spot: number; sigmas: number; touchProb: number; endProb: number } | { none: true } | { belowNow: true };
 
 export interface HedgedShortPlan {
   model: 'hypercall' | 'derive_standard';
   vol: number;
+  /** One σ move to expiry as a fraction of spot: IV·√T. */
+  sigmaMove: number;
   mark: number;
   /** Requirements per contract, mark excluded (the mark is in equity). */
   imPerContract: number;
@@ -204,6 +211,7 @@ export function planHedgedShort(p: HedgedShortInput): HedgedShortPlan | null {
   const capitalPerContract = im - credit + p.hedgePrice + p.feesPerContract;
   const n = p.contracts;
   const deposit = p.capital - n * (p.hedgePrice + p.feesPerContract);
+  const sigmaMove = vol * Math.sqrt(p.tauYears);
   const liquidation = (t: number, v: number): Liquidation => {
     const ok = (s: number) => deposit + n * (p.sellPrice - markValue(p.kind, s, p.strike, t, v)) >= n * req(s, t, v).mm;
     if (n <= 0) return { none: true };
@@ -216,11 +224,13 @@ export function planHedgedShort(p: HedgedShortInput): HedgedShortPlan | null {
       if (ok(m)) safe = m;
       else bad = m;
     }
-    return { spot: safe };
+    const sigmas = Math.abs(Math.log(safe / p.spot)) / sigmaMove;
+    return { spot: safe, sigmas, touchProb: Math.min(1, 2 * normCdf(-sigmas)), endProb: normCdf(-sigmas) };
   };
   return {
     model,
     vol,
+    sigmaMove,
     mark,
     imPerContract: im,
     mmPerContract: mm,
@@ -232,4 +242,24 @@ export function planHedgedShort(p: HedgedShortInput): HedgedShortPlan | null {
     liquidationLastDay: liquidation(Math.min(p.tauYears, 24 / 8760), vol),
     liquidationVolUp: liquidation(p.tauYears, vol + 0.2),
   };
+}
+
+/**
+ * The most contracts whose liquidation (now, at the mark IV) sits at least `sigmas` one-σ moves from spot.
+ * More contracts on the same capital pull the level toward spot, so the count is found by bisection.
+ */
+export function contractsForSigmas(p: Omit<HedgedShortInput, 'contracts'>, sigmas: number): number {
+  const far = (n: number) => {
+    const l = planHedgedShort({ ...p, contracts: n })?.liquidationNow;
+    return l != null && ('none' in l || ('sigmas' in l && l.sigmas >= sigmas));
+  };
+  let lo = 0;
+  let hi = Math.max(1, planHedgedShort({ ...p, contracts: 0 })?.maxContracts ?? 0);
+  if (far(hi)) return hi;
+  while (hi - lo > 1) {
+    const m = Math.floor((lo + hi) / 2);
+    if (far(m)) lo = m;
+    else hi = m;
+  }
+  return lo;
 }

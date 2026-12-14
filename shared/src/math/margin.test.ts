@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { hypercallShortMargin, markValue, planHedgedShort, standardShortMaintenanceMargin } from './margin';
+import { normCdf } from './bs';
+import { contractsForSigmas, hypercallShortMargin, markValue, planHedgedShort, standardShortMaintenanceMargin } from './margin';
 
 const tau = 3.21 / 365;
 
@@ -49,5 +50,31 @@ describe('planHedgedShort', () => {
   it('flags a size the capital cannot carry, and uses Derive standard margin off Hypercall', () => {
     expect(planHedgedShort({ ...base, contracts: 5_000 })!.liquidationNow).toEqual({ belowNow: true });
     expect(planHedgedShort({ ...base, sellVenue: 'derive' })!.model).toBe('derive_standard');
+  });
+});
+
+describe('σ distance and touch odds', () => {
+  const base = {
+    sellVenue: 'hypercall' as const, underlying: 'NVDA', kind: 'put' as const, spot: 127.97, strike: 128, tauYears: tau, vol: 0.641,
+    sellPrice: 3.5875, hedgePrice: 3.24, feesPerContract: 0.038, capital: 23_000,
+  };
+  it('σ = |ln(level/spot)| / (IV·√T); touch = 2·N(−σ), end = N(−σ)', () => {
+    const p = planHedgedShort({ ...base, contracts: 850 })!;
+    expect(p.sigmaMove).toBeCloseTo(0.641 * Math.sqrt(tau), 12);
+    const l = p.liquidationNow as { spot: number; sigmas: number; touchProb: number; endProb: number };
+    expect(l.sigmas).toBeCloseTo(Math.abs(Math.log(l.spot / 127.97)) / p.sigmaMove, 9);
+    expect(l.touchProb).toBeCloseTo(2 * normCdf(-l.sigmas), 12);
+    expect(l.endProb).toBeCloseTo(normCdf(-l.sigmas), 12);
+  });
+  it('contractsForSigmas: the largest size whose liquidation is at least kσ away — one more is closer', () => {
+    for (const k of [3, 4, 5]) {
+      const n = contractsForSigmas(base, k);
+      expect(n).toBeGreaterThan(0);
+      const at = planHedgedShort({ ...base, contracts: n })!.liquidationNow as { sigmas: number };
+      const over = planHedgedShort({ ...base, contracts: n + 1 })!.liquidationNow as { sigmas: number };
+      expect(at.sigmas).toBeGreaterThanOrEqual(k);
+      expect(over.sigmas).toBeLessThan(k);
+    }
+    expect(contractsForSigmas(base, 5)).toBeLessThan(contractsForSigmas(base, 3));
   });
 });

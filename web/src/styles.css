@@ -234,3 +234,5 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
 .calc-inputs label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
 .calc-inputs input { width: 140px; padding: 5px 8px; background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: 13px; text-transform: none; }
 .calc-custom td { background: var(--panel2); }
+.calc-table { overflow-x: auto; }
+.calc-table td, .calc-table th { white-space: nowrap; }

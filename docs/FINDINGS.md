@@ -214,7 +214,9 @@ One month of hourly data (2026-10-22 → 11-21):
 - **Position calculator** (row drawer): enter your capital once (kept in the browser); the drawer
   sizes selling on the pair's sell venue and hedging on its buy venue at this cycle's quotes —
   margin per contract, max contracts, and the spot where the short venue liquidates now, in the
-  last 24 h and at IV +20 pts. The short venue never sees the hedge. Matches the owner's Hypercall
+  last 24 h and at IV +20 pts. The short venue never sees the hedge. Rows are sized so liquidation
+  sits 5σ, 4σ and 3σ from spot (σ = the sell venue's mark IV × √T), with the lognormal chance of
+  touching the level before expiry, 2·N(−σ); real tails and gaps are fatter than that. Matches the owner's Hypercall
   ticket (NVDA 128-C: IM $3,480.47 / MM $2,958.40 for 200).
 - **Capital drag** is 8% a year on what the pair locks: the long premium plus the short
   venue's initial margin (Hypercall's portfolio model, else Derive's standard margin),
