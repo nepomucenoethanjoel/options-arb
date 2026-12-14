@@ -236,3 +236,16 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
 .calc-custom td { background: var(--panel2); }
 .calc-table { overflow-x: auto; }
 .calc-table td, .calc-table th { white-space: nowrap; }
+.account-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
+.account-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.account-head .account-kv { font-size: 12.5px; }
+.account-panel button.link { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
+.account-panel button.link.small { font-size: 11.5px; margin-left: auto; }
+.account-wallet { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.account-wallet input { width: 380px; max-width: 100%; padding: 5px 8px; background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; font-family: monospace; font-size: 12.5px; }
+.account-wallet button { padding: 5px 12px; background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.account-wallet button:disabled { opacity: 0.5; cursor: default; }
+.account-underlying { margin-top: 6px; }
+.account-panel .warn { color: var(--warn); margin-top: 6px; }
+.calc-standalone { margin-top: 10px; }
+.calc-standalone summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }

@@ -218,6 +218,12 @@ One month of hourly data (2026-10-22 → 11-21):
   sits 5σ, 4σ and 3σ from spot (σ = the sell venue's mark IV × √T), with the lognormal chance of
   touching the level before expiry, 2·N(−σ); real tails and gaps are fatter than that. Matches the owner's Hypercall
   ticket (NVDA 128-C: IM $3,480.47 / MM $2,958.40 for 200).
+- **Hypercall account panel** (row 109): paste your Hypercall wallet address once (kept in your
+  browser); the dashboard reads your positions, equity and requirements from Hypercall every 15 s and
+  shows where the whole account liquidates per underlying (now, last 24 h, IV +20 pts, σ and touch
+  odds). A Hypercall short in the drawer is then sized against the account — the account's
+  liquidation at 5σ / 4σ / 3σ and the most its equity opens. Hypercall's per-position "Liq. Px" is
+  not the account's level: all positions share one margin.
 - **Capital drag** is 8% a year on what the pair locks: the long premium plus the short
   venue's initial margin (Hypercall's portfolio model, else Derive's standard margin),
   never more than full collateral (row 108).

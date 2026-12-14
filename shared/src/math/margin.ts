@@ -42,12 +42,45 @@ export function markValue(kind: OptionKind, spot: number, strike: number, tauYea
 }
 
 export function hypercallShortMargin({ spot, strike, kind, tauYears, vol }: HypercallShortMarginInput): { imUsd: number; mmUsd: number; scanningUsd: number } {
-  const price = (s: number, v: number) => markValue(kind, s, strike, tauYears, v);
-  const mark = price(spot, vol);
-  const scanningUsd = Math.max(0, ...SCENARIOS.map(([ds, dv, w]) => w * (price(spot * (1 + ds), vol * (1 + dv)) - mark)));
-  const overlay = tauYears * 8760 <= GAMMA_OVERLAY_HOURS ? GAMMA_OVERLAY_SPOT * spot : 0;
-  const imUsd = Math.max(scanningUsd, STRIKE_FLOOR * strike) + overlay;
-  return { imUsd, mmUsd: MM_FRACTION * imUsd, scanningUsd };
+  const m = hypercallPortfolioMargin([{ kind, strike, tauYears, vol, amount: -1 }], spot);
+  return { imUsd: m.im, mmUsd: m.mm, scanningUsd: m.scanning };
+}
+
+/** One option position in a Hypercall account; `amount` is signed (short < 0), in contracts. */
+export interface PortfolioOption {
+  kind: OptionKind;
+  strike: number;
+  tauYears: number;
+  /** Mark IV as a fraction. */
+  vol: number;
+  amount: number;
+}
+
+/**
+ * Hypercall portfolio margin for one underlying's options, as its portfolio API breaks it down
+ * (`span_margin`, row 109): IM = max(scanning_risk, option_floor) + gamma_overlay, MM = 0.85·IM.
+ * Scanning risk = the largest weighted loss of the whole book over the 17 scenarios; the floor
+ * (1.5% × strike) and the overlay (1% × spot inside 48 h) count per short contract. `value` is
+ * the book's mark (Black-Scholes at mark IV; shorts negative). `volShift` adds to every IV.
+ */
+export function hypercallPortfolioMargin(
+  options: readonly PortfolioOption[],
+  spot: number,
+  volShift = 0,
+): { im: number; mm: number; value: number; scanning: number; floor: number; overlay: number } {
+  const book = (s: number, volMove: number) =>
+    options.reduce((a, o) => a + o.amount * markValue(o.kind, s, o.strike, o.tauYears, (o.vol + volShift) * (1 + volMove)), 0);
+  const value = book(spot, 0);
+  const scanning = Math.max(0, ...SCENARIOS.map(([ds, dv, w]) => w * (value - book(spot * (1 + ds), dv))));
+  let floor = 0;
+  let overlay = 0;
+  for (const o of options) {
+    if (o.amount >= 0) continue;
+    floor += -o.amount * STRIKE_FLOOR * o.strike;
+    if (o.tauYears * 8760 <= GAMMA_OVERLAY_HOURS) overlay += -o.amount * GAMMA_OVERLAY_SPOT * spot;
+  }
+  const im = Math.max(scanning, floor) + overlay;
+  return { im, mm: MM_FRACTION * im, value, scanning, floor, overlay };
 }
 
 /**

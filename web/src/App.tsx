@@ -6,6 +6,7 @@ import { CaveatBanner } from './components/CaveatBanner';
 import { TopClips } from './components/OpportunityFeed';
 import { ProfitTable, rowClass, type ShowPreset } from './components/ProfitTable';
 import { DetailPanel } from './components/DetailPanel';
+import { AccountPanel } from './components/AccountPanel';
 import { SmileView, type TermPoint } from './components/SmileView';
 import { EpisodesPanel } from './components/EpisodesPanel';
 import { BestVenueView } from './components/BestVenueView';
@@ -110,6 +111,7 @@ export default function App() {
     <div className="app">
       <Header data={data} connected={connected} />
       <CaveatBanner caveats={data.oliveCaveats} />
+      <AccountPanel />
 
       <div className="kpi-strip">
         {kpiSummary.best && !clipsAreLpOnly ? (
