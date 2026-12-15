@@ -10,6 +10,8 @@ export const NON_EXECUTABLE_FLAGS: ReadonlySet<string> = new Set([
 
 /** Flags that keep a row out of headline totals/counts (still shown in the table). */
 export const HEADLINE_BLOCKING_FLAGS: ReadonlySet<string> = new Set([
+  // index_drift (a leg's venue index >0.5% off the other venues', row 110) is informational: the quotes fill,
+  // the gap closes when the index catches up — the lasting-gap lane labels it.
   // price_distortion (a book far off its own mark) is informational since 2026-12-13: that book is the
   // mispricing — the owner sold 500 ANT 110-P into a Derive bid far over its mark (row 108).
   ...NON_EXECUTABLE_FLAGS, 'fill_model_skipped',

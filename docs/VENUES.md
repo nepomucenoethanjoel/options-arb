@@ -114,6 +114,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
   Olive: BTC ETH SOL HYPE XRP XAUT SPY QQQ DOGE AAVE WLFI BNB TRUMP. Silver
   (XAG) is not mapped — Olive's SLVON is a trust share (~0.906 oz).
 - **Note:** SPY/QQQ books are often marks only or wide.
+- **Index (row 110):** `underlyingPrice` is the expiry's forward, not spot (BTC +0.1% at 0.5 d, +2.7% at
+  283 d on 2026-12-15) — left out of the `index_drift` check.
 
 ## Hypercall (HyperEVM)
 
@@ -205,6 +207,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 - **Read:** public REST `/options/contracts` + tickers per `{U}_USDT` (rows 58–61).
 - **Fees (row 59):** taker 0.03% (BTC/ETH) / 0.05% (others) capped at 12.5% of
   premium; settle 0.015% capped at 12.5% of intrinsic.
+- **Index incident (row 110):** 2026-12-14 ~02:05–02:35 UTC the options `index_price` sat 0.7–1.15% under
+  Gate's own spot/futures on every crypto underlying; makers quoted off it (`index_drift`).
 - **Settles:** USDT; window assumed 0.5 h. No pre-expiry halt: ETH dailies filled at 07:59:59 before
   the 08:00 expiry (row 108).
 

@@ -255,6 +255,8 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
     return orchestrator.getSurface(underlying, q.expiry);
   });
 
+  app.get('/api/lasting', async () => orchestrator.lasting.snapshot(Date.now()));
+
   app.get('/api/pair', async (req) => {
     const q = req.query as { pairKey?: string };
     if (!q.pairKey) return { row: null, signal: null };

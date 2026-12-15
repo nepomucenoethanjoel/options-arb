@@ -26,8 +26,12 @@ import { feeModels, type VenueFeeModel } from './signals/fees';
 import { withDeadline } from './util';
 import type { Storage } from './storage';
 import type { Alerter } from './alerts';
-import { EpisodeTracker } from './episodes';
+import { EpisodeTracker, flickerGapMs } from './episodes';
+import { LastingWatch, formatIncident, groupIncidents } from './lastingWatch';
 import { PriceAlertWatcher, formatPriceAlert } from './priceAlerts';
+
+/** Incidents posted per cycle; the rest stay due (Discord allows ~5 posts / 2 s per webhook). */
+const LASTING_MAX_PER_CYCLE = 4;
 
 /** Compact projection for the WS push — full rows stay server-side. */
 export function toLiteRows(rows: MatchRow[], pricing?: Omit<Parameters<typeof effectivePrices>[2], 'spot'> & { spots: Record<string, number | null> }): MatchRowLite[] {
@@ -148,6 +152,7 @@ export class Orchestrator extends EventEmitter {
   private running = false;
   private pruneTimer: NodeJS.Timeout | null = null;
   readonly episodes: EpisodeTracker;
+  readonly lasting: LastingWatch;
   private readonly priceAlerts: PriceAlertWatcher;
 
   constructor(
@@ -165,6 +170,11 @@ export class Orchestrator extends EventEmitter {
   ) {
     super();
     this.episodes = new EpisodeTracker(storage);
+    this.lasting = new LastingWatch({
+      minMs: cfg.lastingAlertMinMs ?? 5 * 60_000,
+      minUsdc: cfg.lastingAlertMinUsdc ?? 25,
+      joinMs: flickerGapMs(cfg.pollIntervalMs),
+    });
     this.priceAlerts = new PriceAlertWatcher(cfg.priceAlerts ?? [], cfg.priceAlertRearmPct ?? 0.01);
     // Static vol pins age — surface when they were set so the UI can nag.
     this.volPinnedAt = Object.keys(cfg.oliveVolOverrides).length > 0 ? Date.now() : null;
@@ -380,6 +390,12 @@ export class Orchestrator extends EventEmitter {
       } catch (err) {
         console.warn('[scheduler] episode tracking failed:', err instanceof Error ? err.message : err);
       }
+      let lastingDue: ReturnType<LastingWatch['observe']> = [];
+      try {
+        lastingDue = this.lasting.observe(allSignals, now);
+      } catch (err) {
+        console.warn('[scheduler] lasting watch failed:', err instanceof Error ? err.message : err);
+      }
 
       this.fullRows = new Map(allRows.map((r) => [r.pairKey, r]));
       const payload: CyclePayload = {
@@ -412,6 +428,7 @@ export class Orchestrator extends EventEmitter {
 
       if (this.alerter) void this.alerter.process(allSignals, this.fullRows);
       if (this.alerter) void this.sendPriceAlerts(spots);
+      if (this.alerter && this.cfg.lastingAlertsEnabled && lastingDue.length > 0) void this.sendLastingAlerts(lastingDue, now);
       if (this.listingWatch) {
         void this.listingWatch.observeCycle(allRows, now, this.staleQuoteMs(), feeModels(this.feeConfig())).catch((err) => {
           console.warn('[scheduler] listing watch failed:', err instanceof Error ? err.message : err);
@@ -419,6 +436,13 @@ export class Orchestrator extends EventEmitter {
       }
     } finally {
       this.busy = false;
+    }
+  }
+
+  /** One notice per incident (at most LASTING_MAX_PER_CYCLE a cycle); a run stays due until its notice is delivered. */
+  private async sendLastingAlerts(due: ReturnType<LastingWatch['observe']>, now: number): Promise<void> {
+    for (const g of groupIncidents(due).slice(0, LASTING_MAX_PER_CYCLE)) {
+      if (await this.alerter!.notify(formatIncident(g, now))) this.lasting.markAlerted(g.runs.map((r) => r.key));
     }
   }
 

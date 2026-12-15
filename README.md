@@ -99,7 +99,7 @@ above plus `fill_model_skipped`,
 size), `market_closed` (stock outside the NYSE session), `wrapper_basis`,
 `demand_surface_unknown` (Olive's demand surface could not be read).
 
-**Informational:** `single_maker`, `wide_book`, `price_distortion` (row 108),
+**Informational:** `single_maker`, `wide_book`, `price_distortion` (row 108), `index_drift` (a leg's venue index >0.5% off the other venues', row 110),
 `amm_pool_depth_unknown`, `pool_capacity_capped`,
 `pool_capacity_estimated`, `execution_moves_rate`, `direction_limited`,
 `near_expiry`, `settlement_asset_mismatch`, `iv_inverted`,
@@ -119,6 +119,7 @@ generic webhook. `ALERTS_ENABLED=true` turns them on;
 | **Olive pools** | a hedgeable Olive market the app doesn't track gets free capacity | `OLIVE_POOL_WATCH`, `OLIVE_POOL_ALERT_USD` |
 | **Contract admin** | Hypercall's contract code, upgrade owners, timelock delay or admin-multisig signers/threshold change, or the multisig executes transactions; the snapshot is kept in `DATA_DIR`, so changes while the box was down are reported | `CONTRACT_WATCH` (on when Hypercall is a venue), `CONTRACT_WATCH_MS` (120000), `CONTRACT_WATCH_SAFE_NONCE`, `HYPEREVM_RPC_URL` |
 | **Listings & vol gaps** | 🆕 a watched venue (Derive, Hypercall, Deribit, OKX, Gate) lists options on a new underlying — with which other venues list it and whether it's tracked; 📅 a tracked underlying's expiry gets listed on a second venue at the same time; 📐 on one shared expiry, one venue's bids sit above another's asks across several near-money strikes by a wide vol margin for several cycles (the ANT shape); current gaps at `/api/listing-watch` (`?all=1` every crossing) | `LISTING_WATCH`, `LISTING_WATCH_VENUES`, `LISTING_WATCH_MS` (30 min), `VOL_GAP_MIN_STRIKES` (3), `VOL_GAP_MIN_VOLS` (15), `VOL_GAP_MIN_CROSS_PCT` (15), `VOL_GAP_SUSTAIN_CYCLES` (4), `VOL_GAP_COOLDOWN_MIN` (360) |
+| **Lasting gaps** | ⏳ a clean, executable venue pair has stayed open (short absences joined) for the minimum time and peaked at the minimum total — once per run, grouped by cause (index drift, Olive AMM vol, RFQ maker, book far off its mark, book gap) × underlying × route; open and recently ended runs at `/api/lasting` and the Lasting tab (row 110) | `LASTING_ALERTS`, `LASTING_ALERT_MIN_MINUTES` (5), `LASTING_ALERT_MIN_USDC` (25) |
 | **Price levels** | an underlying's cycle spot (the first venue index — Derive's where listed) crosses a level you set, e.g. near a position's danger zone; once per crossing, re-armed after a move back | `PRICE_ALERTS` (e.g. `ANT>=150,ANT>=165:close the calls,ANT<=100`), `PRICE_ALERT_REARM_PCT` (1) |
 
 ## Dashboard and API
@@ -134,7 +135,7 @@ generic webhook. `ALERTS_ENABLED=true` turns them on;
 
 REST: `/api/overview`, `/api/opportunities`, `/api/pair?pairKey=…`,
 `/api/history`, `/api/surface`, `/api/parity`, `/api/episodes/summary`,
-`/api/olive-pools`, `/api/callput-fills`, `/api/maker-hits`, `/api/contract-watch`, `/api/health`. WebSocket pushes each cycle.
+`/api/olive-pools`, `/api/callput-fills`, `/api/maker-hits`, `/api/lasting`, `/api/contract-watch`, `/api/health`. WebSocket pushes each cycle.
 
 ## Verification
 
