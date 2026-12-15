@@ -211,6 +211,11 @@ export interface AppConfig {
   priceAlerts: PriceAlertRule[];
   /** How far (fraction) the spot must move back past a level before its alert re-arms. */
   priceAlertRearmPct: number;
+  /** Lasting-gap lane (lastingWatch.ts, row 110): a notice once a headline gap has stayed open. */
+  lastingAlertsEnabled: boolean;
+  lastingAlertMinMs: number;
+  /** Minimum peak honest total, USDC. */
+  lastingAlertMinUsdc: number;
 }
 
 /**
@@ -383,5 +388,8 @@ export function loadConfig(): AppConfig {
     makerAlertCooldownMs: num('MAKER_ALERT_COOLDOWN_MS', 600000),
     priceAlerts: parsePriceAlerts(process.env.PRICE_ALERTS),
     priceAlertRearmPct: num('PRICE_ALERT_REARM_PCT', 1) / 100,
+    lastingAlertsEnabled: bool('LASTING_ALERTS', true),
+    lastingAlertMinMs: num('LASTING_ALERT_MIN_MINUTES', 5) * 60_000,
+    lastingAlertMinUsdc: num('LASTING_ALERT_MIN_USDC', 25),
   };
 }

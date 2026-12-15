@@ -1,0 +1,95 @@
+import { useEffect, useState } from 'react';
+import { fetchLasting, type LastingResponse, type LastingRunView } from '../api';
+import { fmtSize, usd } from '../format';
+import { venueLabel } from '../venues';
+
+const KIND_LABEL: Record<string, string> = {
+  index_drift: 'index drift',
+  olive_iv: 'Olive AMM vol',
+  maker_quote: 'RFQ maker',
+  book_outlier: 'book off its mark',
+  book_gap: 'book gap',
+};
+
+const KIND_TITLE: Record<string, string> = {
+  index_drift: "A leg's venue index is >0.5% off the other venues' — closes when that index catches up",
+  olive_iv: "Olive's AMM vol against a listed book",
+  maker_quote: "One RFQ maker's quote — makers reprice after fills",
+  book_outlier: 'A book quote far from its own mark — check it is still there',
+  book_gap: 'Cross-venue order books',
+};
+
+function minutes(ms: number): string {
+  const m = Math.max(1, Math.round(ms / 60_000));
+  return m < 120 ? `${m} min` : `${(m / 60).toFixed(1)} h`;
+}
+
+function Row({ r, now, ended, onSelect }: { r: LastingRunView; now: number; ended?: number; onSelect: (pairKey: string) => void }) {
+  return (
+    <tr className="clickable" onClick={() => onSelect(r.pairKey)}>
+      <td className="mono">{r.pairKey}</td>
+      <td>{venueLabel(r.buyVenue)} → {venueLabel(r.sellVenue)}</td>
+      <td><span className="chip warn" title={KIND_TITLE[r.kind]}>{KIND_LABEL[r.kind] ?? r.kind}</span></td>
+      <td className="num">{minutes((ended ?? r.lastSeenTs) - r.startTs)}</td>
+      <td className="num">{ended ? `${minutes(now - ended)} ago` : usd(r.honestUsdc, 0)}</td>
+      <td className="num pos-val">{usd(r.peakHonestUsdc, 0)}</td>
+      <td className="num">{r.netPerContractUsdc != null ? usd(r.netPerContractUsdc, 2) : '–'} × {fmtSize(r.size)}</td>
+    </tr>
+  );
+}
+
+/**
+ * Gaps that stayed open (lastingWatch.ts, row 110): headline-tier venue pairs open for the configured
+ * minutes at the configured peak, flicker-joined, labelled by what caused them — the ⏳ LASTING GAP notices.
+ */
+export function LastingPanel({ onSelect }: { onSelect: (pairKey: string) => void }) {
+  const [data, setData] = useState<LastingResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      fetchLasting()
+        .then((d) => live && (setData(d), setError(null)))
+        .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
+    void load();
+    const t = setInterval(load, 15_000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, []);
+  const now = Date.now();
+  const t = data?.thresholds;
+  return (
+    <div className="parity lasting">
+      <p className="muted small">
+        Gaps that stayed open rather than flashing: a clean, executable venue pair open for
+        {t ? ` ${Math.round(t.minMs / 60_000)}+ min peaking at ${usd(t.minUsdc, 0)}+` : ' a while'}, short absences joined
+        {t ? ` (≤ ${Math.round(t.joinMs / 1000)} s)` : ''}. Labelled by what the flags say caused them. Measured since the server started.
+      </p>
+      {error && <p className="muted">Could not load: {error}</p>}
+      {data && (
+        <>
+          <h3>Open now ({data.open.length})</h3>
+          {data.open.length === 0 ? (
+            <p className="muted small">Nothing has lasted that long right now.</p>
+          ) : (
+            <div className="table-wrap"><table>
+              <thead><tr><th>Contract</th><th>Route</th><th>Cause</th><th className="num">Open for</th><th className="num">Now</th><th className="num">Peak</th><th className="num">Net/ctr × size</th></tr></thead>
+              <tbody>{data.open.map((r) => <Row key={r.key} r={r} now={now} onSelect={onSelect} />)}</tbody>
+            </table></div>
+          )}
+          <h3>Ended, last 24 h ({data.ended.length})</h3>
+          {data.ended.length === 0 ? (
+            <p className="muted small">None yet.</p>
+          ) : (
+            <div className="table-wrap"><table>
+              <thead><tr><th>Contract</th><th>Route</th><th>Cause</th><th className="num">Lasted</th><th className="num">Ended</th><th className="num">Peak</th><th className="num">Net/ctr × size</th></tr></thead>
+              <tbody>{data.ended.slice(0, 100).map((r) => <Row key={`${r.key}|${r.startTs}`} r={r} now={now} ended={r.endedTs} onSelect={onSelect} />)}</tbody>
+            </table></div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

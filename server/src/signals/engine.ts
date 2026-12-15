@@ -190,6 +190,30 @@ function toAlternative(s: Signal): PairAlternative {
   };
 }
 
+/**
+ * A traded leg whose venue index sits more than INDEX_DRIFT from the median index of the venues quoting
+ * this contract (at least three). Left out: Olive (wrapper legs price off token units) and Coincall, whose
+ * `underlyingPrice` is the expiry's forward (+0.1% at 0.5 d, +2.7% at 283 d on BTC, 2026-12-15). Informational
+ * (row 110): the quotes are executable, but the gap is the index's and closes when it catches up — Gate's
+ * options index sat ~0.9% under its own spot and futures index for ~30 min on 2026-12-14.
+ */
+export const INDEX_DRIFT = 0.005;
+const NOT_SPOT_INDEX: ReadonlySet<Venue> = new Set<Venue>(['olive', 'coincall']);
+
+export function indexDrifted(row: MatchRow, venue: Venue): boolean {
+  if (NOT_SPOT_INDEX.has(venue)) return false;
+  const own = row.legs[venue]?.quote?.indexPrice;
+  if (own == null || !(own > 0)) return false;
+  const all = VENUE_ORDER.filter((v) => !NOT_SPOT_INDEX.has(v))
+    .map((v) => row.legs[v]?.quote?.indexPrice)
+    .filter((x): x is number => x != null && x > 0)
+    .sort((a, b) => a - b);
+  if (all.length < 3) return false;
+  const mid = all.length / 2;
+  const median = all.length % 2 ? all[Math.floor(mid)]! : (all[mid - 1]! + all[mid]!) / 2;
+  return Math.abs(own / median - 1) > INDEX_DRIFT;
+}
+
 function evaluatePair(
   row: MatchRow,
   buy: Venue,
@@ -230,6 +254,7 @@ function evaluatePair(
     else if ((touchSize ?? 0) < cfg.minBookSize) flag('thin_book');
     if (bid != null && ask != null && (ask - bid) / ((ask + bid) / 2) > cfg.maxRelBookWidth) flag('wide_book');
   }
+  if (pair.some((v) => indexDrifted(row, v))) flag('index_drift');
   for (const v of pair) {
     if (!isAmm(v) && row.legs[v]!.quote!.ts < now - cfg.staleQuoteMs) flag('stale');
   }

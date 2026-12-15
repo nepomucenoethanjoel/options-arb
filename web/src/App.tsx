@@ -13,6 +13,7 @@ import { BestVenueView } from './components/BestVenueView';
 import { VolCompareView } from './components/VolCompareView';
 import { ParityView } from './components/ParityView';
 import { VolGapsPanel } from './components/VolGapsPanel';
+import { LastingPanel } from './components/LastingPanel';
 import { filterRows, useVenueFilter, visibleSignal } from './venueFilter';
 import { pairLabel, usd, fmtSize } from './format';
 
@@ -22,7 +23,7 @@ export default function App() {
   const [preset, setPreset] = useState<ShowPreset>('profitable');
   const [kind, setKind] = useState<'all' | 'call' | 'put'>('all');
   const [selectedPair, setSelectedPair] = useState<string | null>(null);
-  const [tab, setTab] = useState<'profit' | 'best' | 'vols' | 'parity' | 'volgaps' | 'analysis' | 'gaps'>('profit');
+  const [tab, setTab] = useState<'profit' | 'best' | 'vols' | 'parity' | 'volgaps' | 'lasting' | 'analysis' | 'gaps'>('profit');
 
   // The hook fetches/subscribes to ONE underlying ('' → the server picks the
   // first configured); it ships only that underlying's rows/signals plus the
@@ -140,6 +141,7 @@ export default function App() {
           <button className={tab === 'vols' ? 'active' : ''} onClick={() => setTab('vols')} title="Which venue is rich or cheap, contract by contract">Vol by venue</button>
           <button className={tab === 'parity' ? 'active' : ''} onClick={() => setTab('parity')} title="Conversions / reversals across venues, future-hedged">Parity</button>
           <button className={tab === 'volgaps' ? 'active' : ''} onClick={() => setTab('volgaps')} title="One venue's bids above another's asks on a shared expiry — the 📐 VOL GAP notices, contract by contract">Vol gaps</button>
+          <button className={tab === 'lasting' ? 'active' : ''} onClick={() => setTab('lasting')} title="Gaps that stayed open — the ⏳ LASTING GAP notices, labelled by cause">Lasting</button>
           <button className={tab === 'analysis' ? 'active' : ''} onClick={() => setTab('analysis')}>Analysis</button>
           <button className={tab === 'gaps' ? 'active' : ''} onClick={() => setTab('gaps')} title="How often and how long gaps lasted">Gaps</button>
         </div>
@@ -207,6 +209,8 @@ export default function App() {
         <ParityView underlying={effectiveUnderlying} />
       ) : tab === 'volgaps' ? (
         <VolGapsPanel onSelect={setSelectedPair} />
+      ) : tab === 'lasting' ? (
+        <LastingPanel onSelect={setSelectedPair} />
       ) : tab === 'gaps' ? (
         <EpisodesPanel />
       ) : (

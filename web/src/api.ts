@@ -179,6 +179,31 @@ export function fetchListingWatch(all: boolean): Promise<ListingWatchResponse> {
   return getJson(`/api/listing-watch${all ? '?all=1' : ''}`);
 }
 
+export interface LastingRunView {
+  key: string;
+  pairKey: string;
+  underlying: string;
+  buyVenue: Venue;
+  sellVenue: Venue;
+  kind: string;
+  startTs: number;
+  lastSeenTs: number;
+  peakHonestUsdc: number;
+  honestUsdc: number;
+  netPerContractUsdc: number | null;
+  size: number | null;
+}
+
+export interface LastingResponse {
+  thresholds: { minMs: number; minUsdc: number; joinMs: number };
+  open: LastingRunView[];
+  ended: Array<LastingRunView & { endedTs: number }>;
+}
+
+export function fetchLasting(): Promise<LastingResponse> {
+  return getJson('/api/lasting');
+}
+
 export function fetchParity(underlying: string): Promise<{ ts: number | null; parity: ParitySignal[] }> {
   return getJson(`/api/parity?underlying=${encodeURIComponent(underlying)}`);
 }

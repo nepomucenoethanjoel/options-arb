@@ -154,6 +154,12 @@ what the data showed when it was checked.
   NYSE session, but Derive's NVDA options fill every day and hour and Hypercall quotes and fills on
   weekends. NVDA Dec-16 puts, buy Derive / sell Hypercall, were invisible on Sunday 2026-12-13. The flag
   now follows each pair's venues.
+- **Gate's options index stuck ~1% low (row 110).** 2026-12-14 ~02:05–02:35 UTC Gate's `/options/underlyings`
+  index sat 0.7–1.15% under its own spot and futures on every crypto underlying, and makers quoted off it, so
+  OKX/Deribit → Gate looked like thousands of dollars on BTC/ETH puts for ~30 min. Such legs now carry
+  `index_drift` and the gap is labelled "index drift" in the lasting-gap lane. **Coincall's index is a
+  forward** (+0.1% on a 0.5-day expiry, +2.7% at 283 days over the others' spot), so Coincall is left out of
+  the drift check.
 - **XAUT on OKX is spot gold, not the token (row 106).** XAUT Dec-11 3750-C: buy Derive 33.30 / sell OKX
   43.60 showed +$7.02 net, but OKX prices off XAU (3770.7) and Derive off XAUT (3754.0); on one level the
   gap took $8.69 of the $9.30 edge (net −$2.79). Wrapper pairs' net figures now subtract that level gap.
@@ -224,6 +230,9 @@ One month of hourly data (2026-10-22 → 11-21):
   odds). A Hypercall short in the drawer is then sized against the account — the account's
   liquidation at 5σ / 4σ / 3σ and the most its equity opens. Hypercall's per-position "Liq. Px" is
   not the account's level: all positions share one margin.
+- **Lasting tab / ⏳ notices** (row 110): gaps that stayed open, not flashes — a clean pair open 5+ min
+  (short absences joined) peaking at $25+, labelled by cause: index drift, Olive AMM vol, RFQ maker, a book
+  far off its mark, or a plain book gap. Runs are kept in memory, so a restart starts them over.
 - **Capital drag** is 8% a year on what the pair locks: the long premium plus the short
   venue's initial margin (Hypercall's portfolio model, else Derive's standard margin),
   never more than full collateral (row 108).
