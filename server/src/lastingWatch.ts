@@ -1,4 +1,4 @@
-import { honestClipSize, honestTotalNetUsdc, type Signal, type Venue } from '@options-arb/shared';
+import { honestClipSize, honestTotalNetUsdc, type PairAlternative, type Signal, type Venue } from '@options-arb/shared';
 import { classifyPair } from './episodes';
 
 /**
@@ -88,10 +88,13 @@ export class LastingWatch {
   }
 
   /** Folds one cycle in; returns runs that qualified and have not been alerted (seen this cycle). */
-  observe(signals: Signal[], ts: number): LastingRun[] {
+  observe(signals: Signal[], ts: number, moreRoutes?: ReadonlyMap<string, PairAlternative[]>): LastingRun[] {
     const seen = new Set<string>();
     for (const s of signals) {
-      const pairs = [{ ...s, honestTotalNetUsdc: honestTotalNetUsdc(s), size: honestClipSize(s) }, ...(s.alternatives ?? []).map((a) => ({ ...a, size: a.maxExecutableSize }))];
+      const pairs = [
+        { ...s, honestTotalNetUsdc: honestTotalNetUsdc(s), size: honestClipSize(s) },
+        ...[...(s.alternatives ?? []), ...(moreRoutes?.get(s.pairKey) ?? [])].map((a) => ({ ...a, size: a.maxExecutableSize })),
+      ];
       for (const p of pairs) {
         if (classifyPair(p) !== 'headline') continue;
         const key = `${s.pairKey}|${p.buyVenue}|${p.sellVenue}`;

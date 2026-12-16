@@ -13,7 +13,7 @@ import {
   type Venue,
   type VenueHealthSnapshot,
 } from '@options-arb/shared';
-import type { OptionsVenueAdapter } from '@options-arb/shared';
+import type { OptionsVenueAdapter, PairAlternative } from '@options-arb/shared';
 import type { AppConfig } from './config';
 import type { DeriveAdapter } from './adapters/derive';
 import type { AmmQuoteResult, OliveAdapter } from './adapters/olive';
@@ -289,10 +289,15 @@ export class Orchestrator extends EventEmitter {
       const allParity: ParitySignal[] = [];
       const spots: Record<string, number | null> = {};
       const oliveCaveats = new Set<string>();
+      // Routes beyond the payload's alternatives: watchers only, never the WS push or the database.
+      const moreRoutes = new Map<string, PairAlternative[]>();
       for (const r of results) {
         if (!r) continue;
         allRows.push(...r.rows);
-        allSignals.push(...r.signals);
+        for (const { moreRoutes: more, ...s } of r.signals) {
+          if (more?.length) moreRoutes.set(s.pairKey, more);
+          allSignals.push(s);
+        }
         allParity.push(...r.parity);
         spots[r.underlying] = r.spot;
         for (const c of r.oliveCaveats) oliveCaveats.add(c);
@@ -386,13 +391,13 @@ export class Orchestrator extends EventEmitter {
         console.warn('[scheduler] persistence failed:', err instanceof Error ? err.message : err);
       }
       try {
-        this.episodes.observe(allSignals, now, allParity);
+        this.episodes.observe(allSignals, now, allParity, moreRoutes);
       } catch (err) {
         console.warn('[scheduler] episode tracking failed:', err instanceof Error ? err.message : err);
       }
       let lastingDue: ReturnType<LastingWatch['observe']> = [];
       try {
-        lastingDue = this.lasting.observe(allSignals, now);
+        lastingDue = this.lasting.observe(allSignals, now, moreRoutes);
       } catch (err) {
         console.warn('[scheduler] lasting watch failed:', err instanceof Error ? err.message : err);
       }
@@ -636,7 +641,7 @@ export class Orchestrator extends EventEmitter {
       const touched = new Set<string>();
       for (const v of enrichers) {
         const candidates = computed
-          .flatMap((s) => [s, ...(s.alternatives ?? [])].map((p) => ({ s, p })))
+          .flatMap((s) => [s, ...(s.alternatives ?? []), ...(s.moreRoutes ?? [])].map((p) => ({ s, p })))
           .filter(({ p }) => (p.buyVenue === v.venue || p.sellVenue === v.venue) && (p.netAfterCapitalUsdc ?? 0) > 0)
           // Only pairs a size could matter for: two-leg executable, no blocking flag besides the
           // reference one — and thin_book, which a missing size itself causes (size null counts as 0);
@@ -799,5 +804,5 @@ export function underlyingFlags(
     const extra = [...(closed(p) ? ['market_closed'] : []), ...(wrapped && (p.buyVenue === 'olive' || p.sellVenue === 'olive') ? ['wrapper_basis'] : [])];
     return extra.length ? { ...p, flags: [...new Set([...p.flags, ...extra])] } : p;
   };
-  return signals.map((s) => ({ ...add(s), alternatives: s.alternatives?.map(add) }));
+  return signals.map((s) => ({ ...add(s), alternatives: s.alternatives?.map(add), moreRoutes: s.moreRoutes?.map(add) }));
 }

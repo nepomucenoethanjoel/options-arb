@@ -98,7 +98,8 @@ const isAmm = (venue: Venue) => VENUE_SPECS[venue].quoteKind === 'amm_synthetic'
  * always has a vol-consistent direction). Up to two net-positive single-maker
  * pairs beyond the top three alternatives (iv_inverted ones, and ones ranked
  * last for a book flag) always ride along: the maker-quote alert lane reads
- * them there.
+ * them there. Every other route netting > 0 goes in the server-only `moreRoutes`
+ * (row 111): on a 10-venue contract a lasting gap can rank 5th.
  */
 export function computeSignals(
   rows: MatchRow[],
@@ -139,6 +140,9 @@ export function computeSignals(
       .slice(0, 2);
     const alternatives = [...rest.slice(0, 3), ...makerExtras];
     if (alternatives.length > 0) best.alternatives = alternatives.map(toAlternative);
+    const kept = new Set(alternatives);
+    const more = [...rest.slice(3), ...inverted].filter((c) => !kept.has(c) && (c.netAfterCapitalUsdc ?? 0) > 0 && (c.totalNetUsdc ?? 0) > 0);
+    if (more.length > 0) best.moreRoutes = more.map(toAlternative);
     signals.push(best);
   }
 

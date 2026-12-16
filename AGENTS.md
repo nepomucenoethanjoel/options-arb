@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 497 tests (incl. a golden
+1. **The verification stack is load-bearing.** 503 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -107,6 +107,8 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
   notice per run once it has lasted `LASTING_ALERT_MIN_MINUTES` at `LASTING_ALERT_MIN_USDC`, labelled by cause (`index_drift` →
   Olive → `single_maker` → `price_distortion` → book gap); `/api/lasting`, the Lasting tab. `index_drift` (engine, informational):
   a leg's venue index >0.5% off the median of 3+ venues — Coincall left out, its index is the expiry's forward.
+  Both this lane and the episode tracker also read each contract's `moreRoutes` (row 111): every other route netting > 0
+  beyond the payload's alternatives, server-only — the scheduler strips it before the payload and the database.
 - `server/src/priceAlerts.ts` — `PRICE_ALERTS` level notices on each cycle's spot (owner's position levels); informational, through `Alerter.notify`.
 - `server/src/olivePools.ts` — sweeps every Olive market for free pool capacity → `/api/olive-pools`, alerts when a hedgeable untracked pool is funded.
 - `server/src/callputRecorder.ts` — records every Callput request/fill on Base with the feed's leg quotes at request time → `DATA_DIR/callput-fills.jsonl`, `/api/callput-fills` (row 88). Informational, like the pool watcher.

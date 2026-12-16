@@ -81,6 +81,18 @@ describe('EpisodeTracker', () => {
     t.flush();
     expect(written.map((e) => `${e.buyVenue}>${e.sellVenue}:${e.tier}`).sort()).toEqual(['derive>coincall:headline', 'olive>coincall:quote_only']);
   });
+
+  it('records routes beyond the alternatives, passed per contract (row 111)', () => {
+    const written: EpisodeRecord[] = [];
+    const t = new EpisodeTracker({ recordEpisodes: (r) => written.push(...r) });
+    const fifth = {
+      buyVenue: 'okx' as const, sellVenue: 'gate' as const, ivSpreadVols: 4, entryPriceUsdc: 131, exitPriceUsdc: 140,
+      netAfterCapitalUsdc: 6, maxExecutableSize: 2, totalNetUsdc: 12, honestTotalNetUsdc: 12, flags: [],
+    };
+    t.observe([sig()], 1_000, [], new Map([['ETH-20261113-2250-C', [fifth]]]));
+    t.flush();
+    expect(written.map((e) => `${e.buyVenue}>${e.sellVenue}:${e.tier}`).sort()).toEqual(['derive>coincall:headline', 'okx>gate:headline']);
+  });
 });
 
 describe('episode storage + summary', () => {
