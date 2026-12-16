@@ -20,8 +20,10 @@ import { HealthTracker, RateLimiter, fetchWithTimeout } from '../util';
  *  - A market's expiry is its own `expiry_at`, not a fixed hour per family:
  *    crypto 08:00 UTC; equities, ANT and US500/US100 moved from 16:00 to
  *    21:00 UTC (18:00 on 2026-12-24) between 2026-11-22 and 2026-12-09, CL
- *    19:30, XAU 18:30 (rows 96, 105). Read: crypto BTC ETH SOL HYPE ZEC NEAR,
- *    equities META NVDA SPCX MU MSTR TSLA LLY ANT, indices US500 US100, CL for
+ *    19:30, XAU 18:30 (rows 96, 105); New York's calendar: holiday weeks expire the day before
+ *    (Dec 24 at the 13:00 ET close), 20:00 UTC under US daylight time. Read: crypto BTC ETH SOL
+ *    HYPE ZEC NEAR STRK, equities META NVDA SPCX MU MSTR TSLA LLY ANT AAPL AMZN MSFT AMD SNDK NET
+ *    NKE BB (row 112), indices US500 US100, CL for
  *    the app's WTI row and XAU for its XAUT row (both flagged wrapper_basis:
  *    Paradex's oracle is not Derive's assigned future / the XAUT token). All
  *    settle in USDC on a 30-min TWAP of Paradex's spot oracle (row 96).
@@ -39,6 +41,9 @@ const b = (base: string, flags?: string[]): ParadexBase => ({ base, ...(flags ? 
 export const PARADEX_BASES: Record<string, ParadexBase> = {
   BTC: b('BTC'), ETH: b('ETH'), SOL: b('SOL'), HYPE: b('HYPE'), ZEC: b('ZEC'), NEAR: b('NEAR'),
   META: b('META'), NVDA: b('NVDA'), SPCX: b('SPCX'), MU: b('MU'), MSTR: b('MSTR'), TSLA: b('TSLA'), LLY: b('LLY'), ANT: b('ANT'),
+  // Listed by 2026-12-16 (row 112). AAPL AMZN MSFT AMD SNDK pair with Hypercall; NET NKE BB STRK are Paradex-only.
+  AAPL: b('AAPL'), AMZN: b('AMZN'), MSFT: b('MSFT'), AMD: b('AMD'), SNDK: b('SNDK'),
+  NET: b('NET'), NKE: b('NKE'), BB: b('BB'), STRK: b('STRK'),
   US500: b('US500'), US100: b('US100'),
   WTI: b('CL', ['wrapper_basis']),
   XAUT: b('XAU', ['wrapper_basis']),
@@ -46,7 +51,9 @@ export const PARADEX_BASES: Record<string, ParadexBase> = {
 const MARKETS_CACHE_TTL_MS = 10 * 60_000;
 /** The ALL summary is one budgeted read; underlyings in the same cycle share it. */
 const SUMMARY_TTL_MS = 5_000;
-const NAME_RE = /^([A-Z0-9]+)-USD-(\d{1,2})([A-Z]{3})(\d{2})-([\d.]+)-([CP])$/;
+// A fractional strike is written with an underscore (BB-USD-17DEC26-11_5-C, NEAR-…-1_6-P); the strike
+// itself is read from strike_price (row 112).
+const NAME_RE = /^([A-Z0-9]+)-USD-(\d{1,2})([A-Z]{3})(\d{2})-([\d._]+)-([CP])$/;
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 interface RawMarket { symbol?: string; base_currency?: string; asset_kind?: string; option_type?: string; strike_price?: string; expiry_at?: number; funding_period_hours?: number; trading_mode?: string; settlement_currency?: string }

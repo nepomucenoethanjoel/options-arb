@@ -142,3 +142,38 @@ describe('Paradex TradFi options — 21:00 UTC since December (row 105)', () => 
     expect(quotes.every((q) => q.bid == null && q.ask == null && q.mark != null && q.indexPrice != null)).toBe(true);
   });
 });
+
+const dec16 = JSON.parse(readFileSync(new URL('./fixtures/paradex-tradfi-2026-12-16.json', import.meta.url), 'utf8'));
+
+describe('Paradex families listed by 2026-12-16 (row 112)', () => {
+  const tm = dec16.markets.results;
+  const find = (sym: string) => tm.find((x: { symbol: string }) => x.symbol === sym);
+
+  it('stocks expire 21:00 UTC with Hypercall; STRK at the crypto 08:00', () => {
+    for (const [sym, u] of [['AAPL-USD-16DEC26-329-C', 'AAPL'], ['AMZN-USD-16DEC26-252-P', 'AMZN'], ['MSFT-USD-16DEC26-424-C', 'MSFT'], ['AMD-USD-16DEC26-430-P', 'AMD'], ['SNDK-USD-16DEC26-84-C', 'SNDK'], ['NET-USD-16DEC26-350-C', 'NET']]) {
+      expect(parseParadexMarket(find(sym), u)).toMatchObject({ underlying: u, expiryTs: Date.UTC(2026, 11, 16, 21), expiryDate: '20261216' });
+    }
+    expect(parseParadexMarket(find('NKE-USD-17DEC26-34-P'), 'NKE')).toMatchObject({ expiryTs: Date.UTC(2026, 11, 17, 21), strike: 34, kind: 'put' });
+    expect(parseParadexMarket(find('STRK-USD-17DEC26-0_042-C'), 'STRK')).toMatchObject({ expiryTs: Date.UTC(2026, 11, 17, 8) });
+  });
+
+  it('a fractional strike is written with an underscore; the strike comes from strike_price', () => {
+    expect(parseParadexMarket(find('BB-USD-17DEC26-11_5-C'), 'BB')).toMatchObject({ instrumentId: 'BB-USD-17DEC26-11_5-C', strike: 11.5, kind: 'call' });
+    expect(parseParadexMarket(find('STRK-USD-17DEC26-0_042-P'), 'STRK')).toMatchObject({ strike: 0.042, kind: 'put' });
+    // Families already read lost these too (2026-12-16: NEAR 74 of 86 contracts, HYPE 52, CL 48, MSTR 14).
+    const near = { ...find('BB-USD-17DEC26-11_5-C'), symbol: 'NEAR-USD-17DEC26-1_6-P', base_currency: 'NEAR', strike_price: '1.6', option_type: 'PUT', expiry_at: Date.UTC(2026, 11, 17, 8) };
+    expect(parseParadexMarket(near, 'NEAR')).toMatchObject({ underlying: 'NEAR', strike: 1.6, kind: 'put' });
+  });
+
+  it('maps each family to quotes at its own spot and IV', () => {
+    for (const u of ['AAPL', 'AMZN', 'MSFT', 'AMD', 'SNDK', 'NET', 'NKE', 'BB', 'STRK']) {
+      const { instruments, quotes } = mapParadexChain(tm, dec16.summary.results, u, 0);
+      expect(instruments).toHaveLength(2);
+      for (const q of quotes) {
+        expect(q.indexPrice).toBeGreaterThan(0);
+        expect(q.iv).toBeGreaterThan(0);
+        expect(q.flags ?? []).not.toContain('wrapper_basis');
+      }
+    }
+  });
+});

@@ -1,0 +1,2156 @@
+{
+ "capturedAt": "2026-12-16T08:42:46.801Z",
+ "note": "GET /v1/markets + /v1/markets/summary?market=ALL, trimmed to the nearest-expiry ATM call and put of each family added 2026-12-16; US pre-market (books mostly empty)",
+ "markets": {
+  "results": [
+   {
+    "symbol": "AAPL-USD-16DEC26-329-C",
+    "base_currency": "AAPL",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "0.1",
+    "price_tick_size": "0.01",
+    "min_notional": "20",
+    "open_at": 1797261301852,
+    "expiry_at": 1797454800000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "10000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.4",
+      "short_itm": "0.3",
+      "short_otm": "0.2",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.2",
+      "short_itm": "0.15",
+      "short_otm": "0.1",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "1000",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "CALL",
+    "strike_price": "329",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "AAPL-USD-16DEC26-329-P",
+    "base_currency": "AAPL",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "0.1",
+    "price_tick_size": "0.01",
+    "min_notional": "20",
+    "open_at": 1797261301852,
+    "expiry_at": 1797454800000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "10000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.4",
+      "short_itm": "0.3",
+      "short_otm": "0.2",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.2",
+      "short_itm": "0.15",
+      "short_otm": "0.1",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "1000",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "PUT",
+    "strike_price": "329",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "AMZN-USD-16DEC26-252-C",
+    "base_currency": "AMZN",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "1",
+    "price_tick_size": "0.01",
+    "min_notional": "20",
+    "open_at": 1797311702880,
+    "expiry_at": 1797454800000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "10000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.4",
+      "short_itm": "0.3",
+      "short_otm": "0.2",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.2",
+      "short_itm": "0.15",
+      "short_otm": "0.1",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "1000",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "CALL",
+    "strike_price": "252",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "AMZN-USD-16DEC26-252-P",
+    "base_currency": "AMZN",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "1",
+    "price_tick_size": "0.01",
+    "min_notional": "20",
+    "open_at": 1797311702880,
+    "expiry_at": 1797454800000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "10000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.4",
+      "short_itm": "0.3",
+      "short_otm": "0.2",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.2",
+      "short_itm": "0.15",
+      "short_otm": "0.1",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "1000",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "PUT",
+    "strike_price": "252",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "MSFT-USD-16DEC26-424-C",
+    "base_currency": "MSFT",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "0.1",
+    "price_tick_size": "0.1",
+    "min_notional": "20",
+    "open_at": 1797225356674,
+    "expiry_at": 1797454800000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "5000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.4",
+      "short_itm": "0.3",
+      "short_otm": "0.2",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.2",
+      "short_itm": "0.15",
+      "short_otm": "0.1",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "500",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "CALL",
+    "strike_price": "424",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "MSFT-USD-16DEC26-424-P",
+    "base_currency": "MSFT",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "0.1",
+    "price_tick_size": "0.1",
+    "min_notional": "20",
+    "open_at": 1797225356674,
+    "expiry_at": 1797454800000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "5000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.4",
+      "short_itm": "0.3",
+      "short_otm": "0.2",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.2",
+      "short_itm": "0.15",
+      "short_otm": "0.1",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "500",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "PUT",
+    "strike_price": "424",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "AMD-USD-16DEC26-430-C",
+    "base_currency": "AMD",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "0.1",
+    "price_tick_size": "0.1",
+    "min_notional": "20",
+    "open_at": 1797225303956,
+    "expiry_at": 1797454800000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "5000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.5",
+      "short_itm": "0.35",
+      "short_otm": "0.25",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.25",
+      "short_itm": "0.175",
+      "short_otm": "0.125",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "500",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "CALL",
+    "strike_price": "430",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "AMD-USD-16DEC26-430-P",
+    "base_currency": "AMD",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "0.1",
+    "price_tick_size": "0.1",
+    "min_notional": "20",
+    "open_at": 1797225303956,
+    "expiry_at": 1797454800000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "5000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.5",
+      "short_itm": "0.35",
+      "short_otm": "0.25",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.25",
+      "short_itm": "0.175",
+      "short_otm": "0.125",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "500",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "PUT",
+    "strike_price": "430",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "SNDK-USD-16DEC26-84-C",
+    "base_currency": "SNDK",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "1",
+    "price_tick_size": "0.01",
+    "min_notional": "20",
+    "open_at": 1797225378358,
+    "expiry_at": 1797454800000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "25000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.55",
+      "short_itm": "0.4",
+      "short_otm": "0.275",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.275",
+      "short_itm": "0.2",
+      "short_otm": "0.1375",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "2500",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "CALL",
+    "strike_price": "84",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "SNDK-USD-16DEC26-84-P",
+    "base_currency": "SNDK",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "1",
+    "price_tick_size": "0.01",
+    "min_notional": "20",
+    "open_at": 1797225378358,
+    "expiry_at": 1797454800000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "25000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.55",
+      "short_itm": "0.4",
+      "short_otm": "0.275",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.275",
+      "short_itm": "0.2",
+      "short_otm": "0.1375",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "2500",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "PUT",
+    "strike_price": "84",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "NET-USD-16DEC26-350-C",
+    "base_currency": "NET",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "0.1",
+    "price_tick_size": "0.01",
+    "min_notional": "20",
+    "open_at": 1797261329736,
+    "expiry_at": 1797454800000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "10000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.55",
+      "short_itm": "0.4",
+      "short_otm": "0.275",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.275",
+      "short_itm": "0.2",
+      "short_otm": "0.1375",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "1000",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "CALL",
+    "strike_price": "350",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "NET-USD-16DEC26-350-P",
+    "base_currency": "NET",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "0.1",
+    "price_tick_size": "0.01",
+    "min_notional": "20",
+    "open_at": 1797261329736,
+    "expiry_at": 1797454800000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "10000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.55",
+      "short_itm": "0.4",
+      "short_otm": "0.275",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.275",
+      "short_itm": "0.2",
+      "short_otm": "0.1375",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "1000",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "PUT",
+    "strike_price": "350",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "NKE-USD-17DEC26-34-C",
+    "base_currency": "NKE",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "1",
+    "price_tick_size": "0.01",
+    "min_notional": "20",
+    "open_at": 1797400152429,
+    "expiry_at": 1797541200000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "100000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.35",
+      "short_itm": "0.25",
+      "short_otm": "0.175",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.175",
+      "short_itm": "0.125",
+      "short_otm": "0.0875",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "10000",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "CALL",
+    "strike_price": "34",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "NKE-USD-17DEC26-34-P",
+    "base_currency": "NKE",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "1",
+    "price_tick_size": "0.01",
+    "min_notional": "20",
+    "open_at": 1797400152429,
+    "expiry_at": 1797541200000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "100000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.35",
+      "short_itm": "0.25",
+      "short_otm": "0.175",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.175",
+      "short_itm": "0.125",
+      "short_otm": "0.0875",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "10000",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "PUT",
+    "strike_price": "34",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "BB-USD-17DEC26-11_5-C",
+    "base_currency": "BB",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "10",
+    "price_tick_size": "0.001",
+    "min_notional": "20",
+    "open_at": 1797400122262,
+    "expiry_at": 1797541200000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "250000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.4",
+      "short_itm": "0.3",
+      "short_otm": "0.2",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.2",
+      "short_itm": "0.15",
+      "short_otm": "0.1",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "25000",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "CALL",
+    "strike_price": "11.5",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "BB-USD-17DEC26-11_5-P",
+    "base_currency": "BB",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "10",
+    "price_tick_size": "0.001",
+    "min_notional": "20",
+    "open_at": 1797400122262,
+    "expiry_at": 1797541200000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "250000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.4",
+      "short_itm": "0.3",
+      "short_otm": "0.2",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.2",
+      "short_itm": "0.15",
+      "short_otm": "0.1",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "25000",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "PUT",
+    "strike_price": "11.5",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "STRK-USD-17DEC26-0_042-C",
+    "base_currency": "STRK",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "10",
+    "price_tick_size": "0.00001",
+    "min_notional": "20",
+    "open_at": 1797210909625,
+    "expiry_at": 1797494400000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "50000000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.5",
+      "short_itm": "0.35",
+      "short_otm": "0.25",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.25",
+      "short_itm": "0.175",
+      "short_otm": "0.125",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "5000000",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "CALL",
+    "strike_price": "0.042",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   },
+   {
+    "symbol": "STRK-USD-17DEC26-0_042-P",
+    "base_currency": "STRK",
+    "quote_currency": "USD",
+    "settlement_currency": "USDC",
+    "order_size_increment": "10",
+    "price_tick_size": "0.00001",
+    "min_notional": "20",
+    "open_at": 1797210909625,
+    "expiry_at": 1797494400000,
+    "asset_kind": "OPTION",
+    "market_kind": "cross",
+    "position_limit": "50000000",
+    "price_bands_width": "0.5",
+    "max_slippage": "0",
+    "iv_bands_width": "0.5",
+    "max_open_orders": 150,
+    "max_funding_rate": "0",
+    "option_cross_margin_params": {
+     "imf": {
+      "long_itm": "0.5",
+      "short_itm": "0.35",
+      "short_otm": "0.25",
+      "short_put_cap": "0.5",
+      "premium_multiplier": "1"
+     },
+     "mmf": {
+      "long_itm": "0.25",
+      "short_itm": "0.175",
+      "short_otm": "0.125",
+      "short_put_cap": "0.25",
+      "premium_multiplier": "0.5"
+     }
+    },
+    "option_spread_margin_params": {
+     "unpaired_scale_im": "1.2",
+     "unpaired_scale_mm": "1"
+    },
+    "price_feed_id": "",
+    "oracle_ewma_factor": "0.043647610787352464",
+    "max_order_size": "5000000",
+    "max_funding_rate_change": "0",
+    "max_tob_spread": "2",
+    "interest_rate": "0",
+    "clamp_rate": "0",
+    "option_type": "PUT",
+    "strike_price": "0.042",
+    "funding_period_hours": 0,
+    "funding_multiplier": 1,
+    "tags": [],
+    "fee_config": {
+     "interactive_fee": {
+      "maker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "api_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     },
+     "rpi_fee": {
+      "maker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      },
+      "taker_fee": {
+       "fee": "0.0001",
+       "fee_cap": "0.125",
+       "fee_floor": "-0.125"
+      }
+     }
+    },
+    "trading_mode": "STANDARD"
+   }
+  ]
+ },
+ "summary": {
+  "results": [
+   {
+    "symbol": "AAPL-USD-16DEC26-329-C",
+    "mark_price": "1.56671283",
+    "mark_iv": "0.32408",
+    "delta": "0.4972",
+    "greeks": {
+     "delta": "0.4972",
+     "gamma": "0.0999379",
+     "vega": "0.0491496",
+     "theta": "-1.59156",
+     "rho": "-0.0000219775",
+     "vanna": "-0.00000889605",
+     "volga": "0.000000209362"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "328.91",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "-0.7047",
+    "future_funding_rate": "0.00005003",
+    "forward_rate": "0.080613",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "AAPL-USD-16DEC26-329-P",
+    "mark_price": "1.61951703",
+    "mark_iv": "0.32408",
+    "delta": "-0.50291",
+    "greeks": {
+     "delta": "-0.50291",
+     "gamma": "0.0999379",
+     "vega": "0.0491496",
+     "theta": "-1.51891",
+     "rho": "-0.0000227183",
+     "vanna": "-0.00000889605",
+     "volga": "0.000000209362"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "328.91",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "0.2531",
+    "future_funding_rate": "0.00005003",
+    "forward_rate": "0.080613",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "AMZN-USD-16DEC26-252-C",
+    "mark_price": "1.52690102",
+    "mark_iv": "0.44887",
+    "delta": "0.47191",
+    "greeks": {
+     "delta": "0.47191",
+     "gamma": "0.0940892",
+     "vega": "0.0375097",
+     "theta": "-1.68586",
+     "rho": "-0.0000214191",
+     "vanna": "-0.0000290537",
+     "volga": "0.00000516645"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "251.62",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "-0.6996",
+    "future_funding_rate": "0.00005731",
+    "forward_rate": "0.128048",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "AMZN-USD-16DEC26-252-P",
+    "mark_price": "1.86170034",
+    "mark_iv": "0.44887",
+    "delta": "-0.52827",
+    "greeks": {
+     "delta": "-0.52827",
+     "gamma": "0.0940892",
+     "vega": "0.0375097",
+     "theta": "-1.59757",
+     "rho": "-0.0000261156",
+     "vanna": "-0.0000290537",
+     "volga": "0.00000516645"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "251.62",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "0.1785",
+    "future_funding_rate": "0.00005731",
+    "forward_rate": "0.128048",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "MSFT-USD-16DEC26-424-C",
+    "mark_price": "3.27963784",
+    "mark_iv": "0.44182",
+    "delta": "0.55487",
+    "greeks": {
+     "delta": "0.55487",
+     "gamma": "0.0562324",
+     "vega": "0.062891",
+     "theta": "-2.83089",
+     "rho": "-0.0000460061",
+     "vanna": "0.0000405653",
+     "volga": "0.0000237125"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "424.8",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "-0.6687",
+    "future_funding_rate": "0.00005158",
+    "forward_rate": "0.181879",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "MSFT-USD-16DEC26-424-P",
+    "mark_price": "2.37124193",
+    "mark_iv": "0.44182",
+    "delta": "-0.44539",
+    "greeks": {
+     "delta": "-0.44539",
+     "gamma": "0.0562324",
+     "vega": "0.062891",
+     "theta": "-2.61915",
+     "rho": "-0.0000332633",
+     "vanna": "0.0000405653",
+     "volga": "0.0000237125"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "424.8",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "0.1787",
+    "future_funding_rate": "0.00005158",
+    "forward_rate": "0.181879",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "AMD-USD-16DEC26-430-C",
+    "mark_price": "5.4742839",
+    "mark_iv": "0.9472",
+    "delta": "0.4745",
+    "greeks": {
+     "delta": "0.4745",
+     "gamma": "0.026176",
+     "vega": "0.0639328",
+     "theta": "-5.92724",
+     "rho": "-0.0000767922",
+     "vanna": "-0.0000156629",
+     "volga": "0.00000429878"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "428.74",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "0.2322",
+    "future_funding_rate": "0.00005401",
+    "forward_rate": "0.024414",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "AMD-USD-16DEC26-430-P",
+    "mark_price": "6.71960037",
+    "mark_iv": "0.9472",
+    "delta": "-0.52554",
+    "greeks": {
+     "delta": "-0.52554",
+     "gamma": "0.026176",
+     "vega": "0.0639328",
+     "theta": "-5.89856",
+     "rho": "-0.0000942612",
+     "vanna": "-0.0000156629",
+     "volga": "0.00000429878"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "428.74",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "-0.6551",
+    "future_funding_rate": "0.00005401",
+    "forward_rate": "0.024414",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "SNDK-USD-16DEC26-84-C",
+    "mark_price": "2.1831436",
+    "mark_iv": "1.31335",
+    "delta": "0.60119",
+    "greeks": {
+     "delta": "0.60119",
+     "gamma": "0.092402",
+     "vega": "0.0122851",
+     "theta": "-1.59018",
+     "rho": "-0.0000306247",
+     "vanna": "0.0000227931",
+     "volga": "0.00000496053"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "84.95",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "-0.6184",
+    "future_funding_rate": "0.00005073",
+    "forward_rate": "0.104139",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "SNDK-USD-16DEC26-84-P",
+    "mark_price": "1.22073288",
+    "mark_iv": "1.31335",
+    "delta": "-0.39896",
+    "greeks": {
+     "delta": "-0.39896",
+     "gamma": "0.092402",
+     "vega": "0.0122851",
+     "theta": "-1.56594",
+     "rho": "-0.0000171242",
+     "vanna": "0.0000227931",
+     "volga": "0.00000496053"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "84.95",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "-0.121",
+    "future_funding_rate": "0.00005073",
+    "forward_rate": "0.104139",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "NET-USD-16DEC26-350-C",
+    "mark_price": "4.62565933",
+    "mark_iv": "0.89146",
+    "delta": "0.50429",
+    "greeks": {
+     "delta": "0.50429",
+     "gamma": "0.034153",
+     "vega": "0.0522829",
+     "theta": "-4.59917",
+     "rho": "-0.0000648879",
+     "vanna": "-0.00000382479",
+     "volga": "-0.000000141463"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "349.88",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "2.001",
+    "future_funding_rate": "0.00016961",
+    "forward_rate": "0.098709",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "NET-USD-16DEC26-350-P",
+    "mark_price": "4.69720926",
+    "mark_iv": "0.89146",
+    "delta": "-0.49585",
+    "greeks": {
+     "delta": "-0.49585",
+     "gamma": "0.034153",
+     "vega": "0.0522829",
+     "theta": "-4.50454",
+     "rho": "-0.0000658915",
+     "vanna": "-0.00000382479",
+     "volga": "-0.000000141463"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "349.88",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "-0.7668",
+    "future_funding_rate": "0.00016961",
+    "forward_rate": "0.098709",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "NKE-USD-17DEC26-34-C",
+    "mark_price": "0.85520479",
+    "mark_iv": "1.08653",
+    "delta": "0.48261",
+    "greeks": {
+     "delta": "0.48261",
+     "gamma": "0.168632",
+     "vega": "0.00867376",
+     "theta": "-0.314208",
+     "rho": "-0.0000354269",
+     "vanna": "-0.0000268788",
+     "volga": "0.000000398806"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "33.80499999",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "",
+    "future_funding_rate": "0.0000523",
+    "forward_rate": "0.057268",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "NKE-USD-17DEC26-34-P",
+    "mark_price": "1.04218416",
+    "mark_iv": "1.08653",
+    "delta": "-0.51763",
+    "greeks": {
+     "delta": "-0.51763",
+     "gamma": "0.168632",
+     "vega": "0.00867376",
+     "theta": "-0.308903",
+     "rho": "-0.0000431725",
+     "vanna": "-0.0000268788",
+     "volga": "0.000000398806"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "33.80499999",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "",
+    "future_funding_rate": "0.0000523",
+    "forward_rate": "0.057268",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "BB-USD-17DEC26-11_5-C",
+    "mark_price": "0.43381488",
+    "mark_iv": "1.7885",
+    "delta": "0.4653",
+    "greeks": {
+     "delta": "0.4653",
+     "gamma": "0.305404",
+     "vega": "0.00289293",
+     "theta": "-0.171886",
+     "rho": "-0.0000179708",
+     "vanna": "-0.0000289642",
+     "volga": "0.000000286111"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "11.30718623",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "",
+    "future_funding_rate": "0.00005",
+    "forward_rate": "0.054747",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "BB-USD-17DEC26-11_5-P",
+    "mark_price": "0.62406399",
+    "mark_iv": "1.7885",
+    "delta": "-0.53493",
+    "greeks": {
+     "delta": "-0.53493",
+     "gamma": "0.305404",
+     "vega": "0.00289293",
+     "theta": "-0.170189",
+     "rho": "-0.0000258519",
+     "vanna": "-0.0000289642",
+     "volga": "0.000000286111"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "11.30718623",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "",
+    "future_funding_rate": "0.00005",
+    "forward_rate": "0.054747",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "STRK-USD-17DEC26-0_042-C",
+    "mark_price": "0.00158581",
+    "mark_iv": "2.11974",
+    "delta": "0.47904",
+    "greeks": {
+     "delta": "0.47904",
+     "gamma": "87.793",
+     "vega": "0.00000852701",
+     "theta": "-0.000929336",
+     "rho": "-0.0000000421585",
+     "vanna": "-0.000015671",
+     "volga": "0.000000000341145"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "0.04151543",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "-0.4909",
+    "future_funding_rate": "-0.00072071",
+    "forward_rate": "-0.037339",
+    "risk_free_rate": "0"
+   },
+   {
+    "symbol": "STRK-USD-17DEC26-0_042-P",
+    "mark_price": "0.0020745",
+    "mark_iv": "2.11974",
+    "delta": "-0.52086",
+    "greeks": {
+     "delta": "-0.52086",
+     "gamma": "87.793",
+     "vega": "0.00000852701",
+     "theta": "-0.000933582",
+     "rho": "-0.0000000551503",
+     "vanna": "-0.000015671",
+     "volga": "0.000000000341145"
+    },
+    "last_traded_price": "",
+    "bid": "",
+    "bid_size": "",
+    "ask": "",
+    "ask_size": "",
+    "volume_24h": "0",
+    "total_volume": "0",
+    "created_at": 1797410561906,
+    "underlying_price": "0.04151543",
+    "open_interest": "0",
+    "funding_rate": "",
+    "price_change_rate_24h": "-0.0926",
+    "future_funding_rate": "-0.00072071",
+    "forward_rate": "-0.037339",
+    "risk_free_rate": "0"
+   }
+  ]
+ }
+}
