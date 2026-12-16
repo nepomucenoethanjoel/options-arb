@@ -69,6 +69,15 @@ describe('LastingWatch', () => {
     expect(w.snapshot(10 * MIN).open).toEqual([]);
   });
 
+  it('routes beyond the alternatives are runs too (row 111)', () => {
+    const w = new LastingWatch(cfg);
+    const fifth = { buyVenue: 'aevo' as const, sellVenue: 'gate' as const, ivSpreadVols: 5, entryPriceUsdc: 13400, exitPriceUsdc: 13720, netAfterCapitalUsdc: 200, maxExecutableSize: 3, totalNetUsdc: 600, honestTotalNetUsdc: 600, flags: [] };
+    const more = new Map([['BTC-20261218-61000-P', [fifth]]]);
+    let due: ReturnType<LastingWatch['observe']> = [];
+    for (let t = 0; t <= 5 * MIN; t += 30_000) due = w.observe([sig({ flags: [] })], t, more);
+    expect(due.map((r) => `${r.buyVenue}->${r.sellVenue}:${r.kind}`).sort()).toEqual(['aevo->gate:book_gap', 'okx->gate:book_gap']);
+  });
+
   it('alternatives are runs of their own', () => {
     const w = new LastingWatch(cfg);
     const alt = { buyVenue: 'deribit' as const, sellVenue: 'gate' as const, ivSpreadVols: 5, entryPriceUsdc: 13400, exitPriceUsdc: 13720, netAfterCapitalUsdc: 200, maxExecutableSize: 18, totalNetUsdc: 3600, honestTotalNetUsdc: 3600, flags: ['index_drift'] };

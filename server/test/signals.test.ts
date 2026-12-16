@@ -639,6 +639,41 @@ describe('marginal-fill pricing — expected VWAP when the fill moves the rate (
   });
 });
 
+describe('computeSignals — every profitable route reaches the watchers (row 111)', () => {
+  // Seven book venues stepped up in vol and price: buying on venue i, selling on any j > i clears 30·(j−i) − 1 before costs.
+  const books = ['derive', 'coincall', 'okx', 'gate', 'deribit', 'paradex', 'aevo'] as const;
+  const flat = Object.fromEntries(books.slice(1).map((v) => [v, { perContract: () => 0, perOrder: 0 }]));
+  const cfgR = { ...cfg, extraFeeModels: flat };
+  const legs = Object.fromEntries(
+    books.map((v, i) => {
+      const q = deriveQuote({ venue: v, instrumentId: `${v}-2900-C`, bid: 70 + 30 * i, ask: 71 + 30 * i, mark: 70.5 + 30 * i, iv: 0.5 + 0.02 * i, source: `${v}:test` });
+      return [v, { venue: v, instrumentId: q.instrumentId, quote: q }];
+    }),
+  ) as MatchRow['legs'];
+  const [s] = computeSignals([{ ...row(null, null), legs }], cfgR, NOW);
+  const key = (p: { buyVenue: string | null; sellVenue: string | null }) => `${p.buyVenue}->${p.sellVenue}`;
+
+  it('keeps the payload to the best route and three alternatives', () => {
+    expect(s.alternatives).toHaveLength(3);
+  });
+
+  it('every other route netting > 0 rides in moreRoutes, once', () => {
+    const all = [s, ...s.alternatives!, ...(s.moreRoutes ?? [])].map(key);
+    expect(new Set(all).size).toBe(all.length);
+    const profitable = [s, ...s.alternatives!, ...(s.moreRoutes ?? [])].filter((p) => (p.netAfterCapitalUsdc ?? 0) > 0 && (p.totalNetUsdc ?? 0) > 0);
+    // 7 venues → 21 ordered pairs buying low / selling high, all positive here.
+    expect(profitable).toHaveLength(21);
+    expect(s.moreRoutes).toHaveLength(17);
+    for (const p of s.moreRoutes!) expect(p.netAfterCapitalUsdc!).toBeGreaterThan(0);
+  });
+
+  it('a contract with no extra profitable route carries no moreRoutes', () => {
+    const two = Object.fromEntries(Object.entries(legs).slice(0, 2)) as MatchRow['legs'];
+    const [t] = computeSignals([{ ...row(null, null), legs: two }], cfgR, NOW);
+    expect(t.moreRoutes).toBeUndefined();
+  });
+});
+
 describe('computeSignals — N venues (best vol-consistent pair per contract)', () => {
   // Flat test fee for a second book venue: $0.10/contract, $0 per order.
   const coincallFees = { coincall: { perContract: () => 0.1, perOrder: 0 } };

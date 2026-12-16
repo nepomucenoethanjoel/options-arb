@@ -337,6 +337,9 @@ export interface Signal {
   sellVenue: Venue | null;
   /** Runner-up vol-consistent venue pairs for this contract, best first. */
   alternatives?: PairAlternative[];
+  /** Server-only (row 111): every other route netting > 0 that `alternatives` leaves out, for the gap
+   *  history, the lasting-gap lane and the size top-up. The scheduler strips it before the payload. */
+  moreRoutes?: PairAlternative[];
   flags: string[];
   ts: number;
 }

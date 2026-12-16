@@ -111,6 +111,48 @@ describe('Orchestrator — extra listed venues', () => {
     expect(o.latest!.health.venues.coincall?.status).toBe('ok');
   });
 
+  it('routes beyond the alternatives reach the gap history and lasting watch, never the payload (row 111)', async () => {
+    const venues = ['coincall', 'okx', 'gate', 'paradex', 'aevo'] as const;
+    const stepped = (venue: string, i: number) => ({
+      ...quote('derive', 3000, 0.5 + 0.02 * i), venue, instrumentId: `${venue}-3000`, bid: 20 + 3 * i, ask: 21 + 3 * i, mark: 20.5 + 3 * i,
+    });
+    const derive = {
+      getInstruments: async () => [inst('derive', 3000)],
+      getTickers: async () => [stepped('derive', 0)],
+      getHealth: health('derive'),
+    };
+    const olive = {
+      getMarketState: async () => null, getAmmQuote: () => ({ rejected: 'no_olive_state' }), getHealth: health('olive'),
+      getRealtimeHealth: () => null, isVolLive: () => true, getCachedLiquidity: () => null, getCachedCapacity: () => null, onSpot: () => () => {},
+    };
+    const extras = venues.map((venue, i) => ({
+      venue,
+      getChain: async () => ({ instruments: [{ ...inst('derive', 3000), venue, instrumentId: `${venue}-3000` }], quotes: [stepped(venue, i + 1)] }),
+      getHealth: health(venue),
+    }));
+    const recorded: unknown[] = [];
+    const o = new Orchestrator(
+      { pollIntervalMs: 15_000, historyRetentionDays: 3, oliveVolOverrides: {}, oliveRealtimeSpotTriggerPct: 0, underlyings: ['ETH'],
+        deriveMaxExpiries: 0, matchExpiryToleranceDays: 1, matchMaxStrikeRelDist: 0.02, oliveMaxTenorDays: 365, ivSpreadThresholdVols: 3,
+        minBookSize: 1, maxRelBookWidth: 0.5, nearExpiryDays: 1, deriveTakerFeeBps: 3, solanaFeeUsdc: 0.05, capitalBorrowRateApr: 0.08,
+        olivePoolLiquidityUsd: {}, referenceVenues: [], lastingAlertMinMs: 0, lastingAlertMinUsdc: 0 } as unknown as AppConfig,
+      derive as never,
+      olive as never,
+      { recordSignals: (r: unknown[]) => recorded.push(...r), upsertHealth: () => {}, prune: () => {}, recordEpisodes: () => {} } as never,
+      undefined,
+      extras as never,
+    );
+    await o.runOnce();
+    const sig = o.latest!.signals.find((x) => x.strike === 3000)!;
+    expect(sig.alternatives!.length).toBeLessThanOrEqual(5);
+    expect(sig).not.toHaveProperty('moreRoutes');
+    expect(JSON.stringify(recorded)).not.toContain('moreRoutes');
+    const shown = new Set([sig, ...sig.alternatives!].map((p) => `${p.buyVenue}->${p.sellVenue}`));
+    const watched = o.lasting.snapshot(Date.now()).open.map((r) => `${r.buyVenue}->${r.sellVenue}`);
+    expect(watched.length).toBeGreaterThan(shown.size);
+    for (const k of shown) expect(watched).toContain(k);
+  });
+
   it('tops up sizes for a reference venue whose chain has none, then re-prices the row', async () => {
     const derive = {
       getInstruments: async () => [inst('derive', 3000)],

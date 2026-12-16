@@ -29,10 +29,11 @@ export function classifyPair(p: PairResult): EpisodeTier | null {
   return reference ? null : 'quote_only';
 }
 
-function pairsOf(s: Signal): PairResult[] {
+function pairsOf(s: Signal, more: PairResult[] = []): PairResult[] {
   return [
     { ...s, honestTotalNetUsdc: honestTotalNetUsdc(s) },
     ...(s.alternatives ?? []),
+    ...more,
   ];
 }
 
@@ -52,10 +53,11 @@ export class EpisodeTracker {
 
   constructor(private readonly storage: Pick<Storage, 'recordEpisodes'>) {}
 
-  observe(signals: Signal[], ts: number, parity: ParitySignal[] = []): void {
+  /** `moreRoutes`: each contract's routes beyond its alternatives (row 111), keyed by pairKey. */
+  observe(signals: Signal[], ts: number, parity: ParitySignal[] = [], moreRoutes?: ReadonlyMap<string, PairResult[]>): void {
     this.cycle++;
     for (const s of signals) {
-      for (const p of pairsOf(s)) {
+      for (const p of pairsOf(s, moreRoutes?.get(s.pairKey))) {
         const tier = classifyPair(p);
         if (!tier) continue;
         this.see(`${s.pairKey}|${p.buyVenue}|${p.sellVenue}|${tier}`, ts, {
