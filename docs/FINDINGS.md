@@ -160,6 +160,10 @@ what the data showed when it was checked.
   `index_drift` and the gap is labelled "index drift" in the lasting-gap lane. **Coincall's index is a
   forward** (+0.1% on a 0.5-day expiry, +2.7% at 283 days over the others' spot), so Coincall is left out of
   the drift check.
+- **Paradex fractional strikes were skipped (row 112).** Paradex writes 11.5 as `11_5` in a market's
+  name, and the adapter's name check took digits and dots only, so every fractional strike was dropped:
+  on 2026-12-16 NEAR 74 of 86 live contracts, HYPE 52, CL 48, MSTR 14. Fixed, and AAPL AMZN MSFT AMD
+  SNDK (pair with Hypercall) plus NET NKE BB STRK (Paradex-only) are now read.
 - **XAUT on OKX is spot gold, not the token (row 106).** XAUT Dec-11 3750-C: buy Derive 33.30 / sell OKX
   43.60 showed +$7.02 net, but OKX prices off XAU (3770.7) and Derive off XAUT (3754.0); on one level the
   gap took $8.69 of the $9.30 edge (net −$2.79). Wrapper pairs' net figures now subtract that level gap.
@@ -252,6 +256,7 @@ One month of hourly data (2026-10-22 → 11-21):
 |---|---|
 | Callput spread pricing vs feed | a few weekdays of `/api/callput-fills` records |
 | OKX Simple Options adapter | a weekday capture of `/priapi/v1/sfp/simple-option/products` |
+| AMD, SNDK on the box (Hypercall × Paradex, row 112) | add them to `UNDERLYINGS` in `/opt/options-arb/server/.env`, restart |
 | MSTR, DOGE, LTC, AAVE, WLFI, BNB, TRUMP on the box | add them to `UNDERLYINGS` in `/opt/options-arb/server/.env`, restart |
 | Paradex TradFi weekday books | check META/NVDA/MSTR rows on a weekday (weekend capture had marks only) |
 | Silver (Olive SLVON ↔ Coincall XAG) | a measured, stable SLVON/XAG ratio (~0.906 on one snapshot) |

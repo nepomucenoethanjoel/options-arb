@@ -19,7 +19,7 @@ fraction. A quote with no price on a side has that side `null` (never 0).
 | Deribit | order book | BTC ETH SOL | coin (BTC/ETH), USDC (SOL) | ✓ |
 | OKX | order book | BTC ETH (coin-margined), SOL HYPE gold (USD-margined) | coin / USD | ✓ (gold: `wrapper_basis`) |
 | Gate | order book | BTC ETH SOL (+ alts listed) | USDT | ✓ |
-| Paradex | order book | BTC ETH SOL HYPE ZEC NEAR (08:00) · META NVDA SPCX MU MSTR TSLA LLY ANT US500 US100 (21:00) · CL→WTI (19:30) · gold (18:30 UTC) | USDC | ✓ (CL, gold: `wrapper_basis`) |
+| Paradex | order book | BTC ETH SOL HYPE ZEC NEAR STRK (08:00) · META NVDA SPCX MU MSTR TSLA LLY ANT AAPL AMZN MSFT AMD SNDK NET NKE BB US500 US100 (21:00; New York calendar, row 112) · CL→WTI (19:30) · gold (18:30 UTC) | USDC | ✓ (CL, gold: `wrapper_basis`) |
 | Aevo | order book | BTC ETH SOL HYPE | USDC | ✓ |
 | Bybit, Binance | — | deferred (geo-block the US host) | — | — |
 
@@ -215,9 +215,13 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 ## Paradex
 
 - **Read:** public REST markets + `/markets/summary?market=ALL` (rows 65–68, 96).
-- **TradFi (rows 96, 105):** equities META NVDA SPCX MU MSTR TSLA LLY, ANT, US500 and US100
-  expire **21:00 UTC** (18:00 on the 2026-12-24 early close) — moved from 16:00 between
-  2026-11-22 and 2026-12-09, already-listed contracts included, so the adapter takes each
+- **TradFi (rows 96, 105, 112):** equities META NVDA SPCX MU MSTR TSLA LLY AAPL AMZN MSFT AMD SNDK
+  NET NKE BB, ANT, US500 and US100 expire **21:00 UTC** on New York's calendar: a holiday week
+  expires the day before (2026-12-24 at 18:00, the early close; 2026-12-31), 20:00 UTC under US
+  daylight time (CL 18:30, XAU 17:30). Hypercall lists the holidays themselves (2026-12-25,
+  2027-01-01), so those weeks don't pair. Fractional strikes are written `11_5` in the symbol.
+  They moved from 16:00 between 2026-11-22 and 2026-12-09, already-listed contracts
+  included, so the adapter takes each
   market's own `expiry_at`. CL oil (→ the app's WTI row, 19:30 UTC like Derive's WTI) and
   XAU gold (→ the XAUT row, 18:30 UTC) carry `wrapper_basis`. Settles on a 30-min TWAP of
   Paradex's oracle (a weighted median of Pyth, Stork and exchange perps). Books are often
