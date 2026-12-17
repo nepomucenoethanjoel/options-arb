@@ -12,7 +12,7 @@ import { HealthTracker, fetchWithTimeout } from '../util';
  * Callput (Base, OLP-vault counterparty, keeper-executed requests) — the
  * app's own public market feed, no key (verified live 2026-10-28,
  * DATA_SOURCES.md rows 30-31, 39-41):
- *  - GET https://app-data-base.s3.ap-southeast-1.amazonaws.com/market-data.json
+ *  - GET https://app.callput.app/snapshots/base/market-data.json
  *    (~3.5 MB, all assets, ETag + Last-Modified, Cache-Control no-cache):
  *    data.market[U].options[expirySec].{call,put}[] = { instrument
  *    "ETH-30OCT26-1600-C", strikePrice, markPrice, markIv (fraction),
@@ -32,7 +32,7 @@ import { HealthTracker, fetchWithTimeout } from '../util';
  *  - BTC/ETH only (plus synthetic stocks we don't track).
  */
 
-export const CALLPUT_FEED_URL = 'https://app-data-base.s3.ap-southeast-1.amazonaws.com/market-data.json';
+export const CALLPUT_FEED_URL = 'https://app.callput.app/snapshots/base/market-data.json';
 /** The feed is one multi-MB file for every asset: read it at most this often. */
 /** Default spacing between feed reads (CALLPUT_MIN_INTERVAL_MS overrides): each read is ~4 MB. */
 export const CALLPUT_DEFAULT_MIN_INTERVAL_MS = 60_000;

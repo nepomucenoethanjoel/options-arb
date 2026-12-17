@@ -304,7 +304,7 @@ export function loadConfig(): AppConfig {
     paradexBaseUrl: str('PARADEX_BASE_URL', 'https://api.prod.paradex.trade/v1'),
     aevoBaseUrl: str('AEVO_BASE_URL', 'https://api.aevo.xyz'),
     callputMinIntervalMs: Math.max(15_000, num('CALLPUT_MIN_INTERVAL_MS', 60_000)),
-    callputFeedUrl: str('CALLPUT_FEED_URL', 'https://app-data-base.s3.ap-southeast-1.amazonaws.com/market-data.json'),
+    callputFeedUrl: str('CALLPUT_FEED_URL', 'https://app.callput.app/snapshots/base/market-data.json'),
     callputRecorder: bool('CALLPUT_RECORDER', extraVenues.includes('callput')),
     contractWatch: bool('CONTRACT_WATCH', extraVenues.includes('hypercall')),
     contractWatchMs: num('CONTRACT_WATCH_MS', 120000),

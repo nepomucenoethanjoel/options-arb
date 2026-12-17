@@ -79,7 +79,7 @@ async function hypercallRaw(name: string): Promise<RawQuote> {
 }
 
 async function callputRaw(underlying: string, name: string): Promise<RawQuote> {
-  const feed = (await (await fetch('https://app-data-base.s3.ap-southeast-1.amazonaws.com/market-data.json')).json()) as any;
+  const feed = (await (await fetch('https://app.callput.app/snapshots/base/market-data.json')).json()) as any;
   const all = Object.values(feed.data?.market?.[underlying]?.options ?? {}).flatMap((e: any) => [...(e.call ?? []), ...(e.put ?? [])]);
   const o: any = all.find((x: any) => x.instrument === name);
   if (!o) throw new Error(`Callput ${name} not found`);

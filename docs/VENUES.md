@@ -154,7 +154,7 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 
 ## Callput (Base)
 
-- **Read:** the app's public S3 feed `market-data.json` (mark, markIv, buy/sell
+- **Read:** the app's public feed `app.callput.app/snapshots/base/market-data.json` (mark, markIv, buy/sell
   risk premia, spot/futures indices; rows 39–41).
 - **Product: spreads only** (row 87). The protocol encodes single legs, but
   Callput currently offers only call and put spreads — all 71 requests in a
