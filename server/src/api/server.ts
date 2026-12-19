@@ -447,7 +447,15 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
   const here = dirnameOf(import.meta.url);
   const webDist = resolve(here, '../../../web/dist');
   if (existsSync(webDist)) {
-    await app.register(fastifyStatic, { root: webDist });
+    // Vite content-hashes everything under assets/, so a browser may keep those for good; index.html
+    // (which names the current hashes) is revalidated on every load.
+    await app.register(fastifyStatic, {
+      root: webDist,
+      cacheControl: false,
+      setHeaders: (res, path) => {
+        res.setHeader('cache-control', /[\\/]assets[\\/]/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api') || req.url === '/ws') {
         reply.status(404).send({ error: 'not found' });

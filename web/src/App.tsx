@@ -1,13 +1,12 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import { honestClipSize, honestTotalNetUsdc, VENUE_ORDER, VENUE_SPECS, type MatchRowLite, type Signal, type Venue } from '@options-arb/shared';
 import { useLiveOverview } from './api';
 import { Header } from './components/Header';
 import { CaveatBanner } from './components/CaveatBanner';
 import { TopClips } from './components/OpportunityFeed';
 import { ProfitTable, rowClass, type ShowPreset } from './components/ProfitTable';
-import { DetailPanel } from './components/DetailPanel';
 import { AccountPanel } from './components/AccountPanel';
-import { SmileView, type TermPoint } from './components/SmileView';
+import type { TermPoint } from './components/SmileView';
 import { EpisodesPanel } from './components/EpisodesPanel';
 import { BestVenueView } from './components/BestVenueView';
 import { VolCompareView } from './components/VolCompareView';
@@ -16,6 +15,10 @@ import { VolGapsPanel } from './components/VolGapsPanel';
 import { LastingPanel } from './components/LastingPanel';
 import { filterRows, useVenueFilter, visibleSignal } from './venueFilter';
 import { pairLabel, usd, fmtSize } from './format';
+
+// The charting library is only in the row drawer and the Analysis tab: load those on first use.
+const DetailPanel = lazy(() => import('./components/DetailPanel').then((m) => ({ default: m.DetailPanel })));
+const SmileView = lazy(() => import('./components/SmileView').then((m) => ({ default: m.SmileView })));
 
 export default function App() {
   const [underlying, setUnderlying] = useState<string>('');
@@ -214,15 +217,19 @@ export default function App() {
       ) : tab === 'gaps' ? (
         <EpisodesPanel />
       ) : (
-        <SmileView underlying={effectiveUnderlying} expiry={expiry !== 'all' ? expiry : term[0]?.expiryDate ?? ''} rows={rows} term={term} />
+        <Suspense fallback={<div className="muted">Loading…</div>}>
+          <SmileView underlying={effectiveUnderlying} expiry={expiry !== 'all' ? expiry : term[0]?.expiryDate ?? ''} rows={rows} term={term} />
+        </Suspense>
       )}
 
       {selectedPair && (
-        <DetailPanel
-          pairKey={selectedPair}
-          initialSignal={signalsByPair.get(selectedPair) ?? null}
-          onClose={() => setSelectedPair(null)}
-        />
+        <Suspense fallback={null}>
+          <DetailPanel
+            pairKey={selectedPair}
+            initialSignal={signalsByPair.get(selectedPair) ?? null}
+            onClose={() => setSelectedPair(null)}
+          />
+        </Suspense>
       )}
 
       <footer>
