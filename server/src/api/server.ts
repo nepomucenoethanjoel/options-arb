@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import compress from '@fastify/compress';
 import fastifyStatic from '@fastify/static';
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
@@ -169,7 +170,10 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
   const { cfg, orchestrator, storage, olive } = deps;
   const app = Fastify({ logger: false });
   await app.register(cors, { origin: true });
-  await app.register(websocket);
+  // One BTC overview is ~3 MB of JSON; gzip/brotli cut it ~10×. The WS frames are the same JSON, and
+  // browsers negotiate permessage-deflate, so they are compressed too.
+  await app.register(compress, { threshold: 1024 });
+  await app.register(websocket, { options: { perMessageDeflate: { threshold: 1024 } } });
 
   const overviewConfig = {
     ivSpreadThresholdVols: cfg.ivSpreadThresholdVols,
@@ -305,29 +309,46 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
     return { ts: orchestrator.latest?.ts ?? null, parity: q.underlying !== undefined ? all.filter((p) => p.underlying === underlying) : all };
   });
 
-  // The summary reads ~65k rows/day in pages, yielding between them (see summarizeStoredEpisodes). Concurrent
-  // and repeated requests share one computation for 30 s, so a polling dashboard never stacks passes.
-  const episodeSummaryCache = new Map<number, { at: number; body: Promise<unknown> }>();
+  // The summary reads ~65k rows/day in pages, yielding between them (see summarizeStoredEpisodes) — ~9 s on the
+  // VPS. Concurrent and repeated requests share one computation; once it is older than the cache window the
+  // last result is still served at once while one background pass refreshes it, so only the first request
+  // after boot waits and a polling dashboard never stacks passes.
+  const episodeSummaryCache = new Map<number, { at: number; body: Promise<unknown>; refreshing: boolean }>();
   app.get('/api/episodes/summary', async (req) => {
     const q = req.query as { days?: string };
     const days = Math.min(90, Math.max(1, Number(q.days) || 7));
+    const compute = (): Promise<unknown> => {
+      const sinceTs = Date.now() - days * 86_400_000;
+      const open = orchestrator.episodes.snapshotOpen();
+      return summarizeStoredEpisodes(storage, sinceTs, open, cfg.pollIntervalMs * 1.5, undefined, undefined, flickerGapMs(cfg.pollIntervalMs)).then((rows) => ({
+        days,
+        sinceTs,
+        pollIntervalMs: cfg.pollIntervalMs,
+        trackingSinceTs: orchestrator.startedAt,
+        openCount: open.length,
+        rows,
+      }));
+    };
     const hit = episodeSummaryCache.get(days);
-    if (hit && Date.now() - hit.at < EPISODE_SUMMARY_CACHE_MS) return hit.body;
-    const sinceTs = Date.now() - days * 86_400_000;
-    const open = orchestrator.episodes.snapshotOpen();
-    const body = summarizeStoredEpisodes(storage, sinceTs, open, cfg.pollIntervalMs * 1.5, undefined, undefined, flickerGapMs(cfg.pollIntervalMs)).then((rows) => ({
-      days,
-      sinceTs,
-      pollIntervalMs: cfg.pollIntervalMs,
-      trackingSinceTs: orchestrator.startedAt,
-      openCount: open.length,
-      rows,
-    }));
-    episodeSummaryCache.set(days, { at: Date.now(), body });
-    body.catch(() => {
-      if (episodeSummaryCache.get(days)?.body === body) episodeSummaryCache.delete(days);
-    });
-    return body;
+    if (!hit) {
+      const entry = { at: Date.now(), body: compute(), refreshing: false };
+      episodeSummaryCache.set(days, entry);
+      entry.body.catch(() => {
+        if (episodeSummaryCache.get(days) === entry) episodeSummaryCache.delete(days);
+      });
+      return entry.body;
+    }
+    if (Date.now() - hit.at >= EPISODE_SUMMARY_CACHE_MS && !hit.refreshing) {
+      hit.refreshing = true;
+      const next = compute();
+      next.then(
+        () => episodeSummaryCache.set(days, { at: Date.now(), body: next, refreshing: false }),
+        () => {
+          hit.refreshing = false;
+        },
+      );
+    }
+    return hit.body;
   });
 
   // Health never touches the database: the watchdog restarts the service when this takes 10 s, and a cold
@@ -355,8 +376,7 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
   // The full snapshot is ~2 MB per cycle; the dashboard only renders one
   // underlying at a time, so clients subscribe and receive that underlying's
   // rows/signals plus the global KPI digest (header/KPI strip/top clips).
-  // Browsers don't support WebSocket compression, so sending less is the
-  // only effective fix.
+  // Frames are also deflated (permessage-deflate, registered above).
   const clients = new Map<WebSocket, { underlying: string | null; lagging: number }>();
 
   const cycleMessage = (latest: NonNullable<Orchestrator['latest']>, underlying: string): string =>

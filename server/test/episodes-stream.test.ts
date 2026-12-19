@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildServer } from '../src/api/server';
 import type { AppConfig } from '../src/config';
 import {
@@ -364,6 +364,27 @@ describe('/api/episodes/summary', () => {
       expect(scans).toBe(1); // served from the cache
       await app.inject({ url: '/api/episodes/summary?days=1' });
       expect(scans).toBe(2); // another window is its own entry
+
+      // Past the cache window the last summary is still served at once while one pass refreshes it.
+      storage.recordEpisodes([ep(now - 120_000, 4)]);
+      const realNow = Date.now;
+      const later = realNow() + 31_000;
+      Date.now = () => later;
+      try {
+        const stale = await Promise.all([
+          app.inject({ url: '/api/episodes/summary?days=7' }),
+          app.inject({ url: '/api/episodes/summary?days=7' }),
+        ]);
+        expect(stale[0].json()).toEqual(a); // old body, not the 4th episode yet
+        expect(stale[1].json()).toEqual(a);
+        await vi.waitFor(async () => {
+          const fresh = (await app.inject({ url: '/api/episodes/summary?days=7' })).json();
+          expect(fresh.rows[0].count).toBe(4);
+        });
+        expect(scans).toBe(3); // one background pass for both stale requests
+      } finally {
+        Date.now = realNow;
+      }
     } finally {
       await app.close();
       storage.close();
