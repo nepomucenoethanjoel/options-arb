@@ -109,43 +109,79 @@ export function computeSignals(
 ): Signal[] {
   const fees = { ...feeModels(cfg), ...cfg.extraFeeModels };
   const signals: Signal[] = [];
-
   for (const row of rows) {
-    const venues = VENUE_ORDER.filter((v) => {
-      const q = row.legs[v]?.quote;
-      return q?.iv && fees[v] && (!isAmm(v) || q.mark);
-    });
-    const candidates: Signal[] = [];
-    const inverted: Signal[] = [];
-    for (const buy of venues) {
-      for (const sell of venues) {
-        if (buy === sell) continue;
-        const bq = row.legs[buy]!.quote!;
-        const sq = row.legs[sell]!.quote!;
-        // Vol-consistent direction only; a tie buys the AMM / sells the book
-        // (the original two-venue rule: spread ≥ 0 → buy Olive).
-        if (sq.iv! < bq.iv! || (sq.iv === bq.iv && isAmm(sell))) {
-          if (crossesSingleMaker(buy, bq, sell, sq)) inverted.push(evaluatePair(row, buy, sell, cfg, fees, now, spotByUnderlying, true));
-          continue;
-        }
-        candidates.push(evaluatePair(row, buy, sell, cfg, fees, now, spotByUnderlying));
-      }
-    }
-    if (candidates.length === 0) continue;
-    candidates.sort(comparePairs);
-    const [best, ...rest] = candidates;
-    const makerExtras = [...rest.slice(3), ...inverted]
-      .filter((c) => c.flags.includes(MAKER_FLAG) && (c.netAfterCapitalUsdc ?? 0) > 0)
-      .sort((a, b) => (honestTotalNetUsdc(b) ?? -Infinity) - (honestTotalNetUsdc(a) ?? -Infinity))
-      .slice(0, 2);
-    const alternatives = [...rest.slice(0, 3), ...makerExtras];
-    if (alternatives.length > 0) best.alternatives = alternatives.map(toAlternative);
-    const kept = new Set(alternatives);
-    const more = [...rest.slice(3), ...inverted].filter((c) => !kept.has(c) && (c.netAfterCapitalUsdc ?? 0) > 0 && (c.totalNetUsdc ?? 0) > 0);
-    if (more.length > 0) best.moreRoutes = more.map(toAlternative);
-    signals.push(best);
+    const best = signalForRow(row, cfg, fees, now, spotByUnderlying);
+    if (best) signals.push(best);
   }
+  return sortSignals(signals);
+}
 
+/**
+ * computeSignals with a turn of the event loop every `chunk` contracts: the same signals in the
+ * same order, without one underlying's pricing holding up API requests and venue replies for seconds.
+ */
+export async function computeSignalsYielding(
+  rows: MatchRow[],
+  cfg: SignalConfig,
+  now: number,
+  spotByUnderlying: Record<string, number | null> = {},
+  yieldFn: () => Promise<void>,
+  chunk = 250,
+): Promise<Signal[]> {
+  const fees = { ...feeModels(cfg), ...cfg.extraFeeModels };
+  const signals: Signal[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    if (i > 0 && i % chunk === 0) await yieldFn();
+    const best = signalForRow(rows[i]!, cfg, fees, now, spotByUnderlying);
+    if (best) signals.push(best);
+  }
+  return sortSignals(signals);
+}
+
+function signalForRow(
+  row: MatchRow,
+  cfg: SignalConfig,
+  fees: Partial<Record<Venue, VenueFeeModel>>,
+  now: number,
+  spotByUnderlying: Record<string, number | null>,
+): Signal | null {
+  const indexMedian = rowIndexMedian(row);
+  const venues = VENUE_ORDER.filter((v) => {
+    const q = row.legs[v]?.quote;
+    return q?.iv && fees[v] && (!isAmm(v) || q.mark);
+  });
+  const candidates: Signal[] = [];
+  const inverted: Signal[] = [];
+  for (const buy of venues) {
+    for (const sell of venues) {
+      if (buy === sell) continue;
+      const bq = row.legs[buy]!.quote!;
+      const sq = row.legs[sell]!.quote!;
+      // Vol-consistent direction only; a tie buys the AMM / sells the book
+      // (the original two-venue rule: spread ≥ 0 → buy Olive).
+      if (sq.iv! < bq.iv! || (sq.iv === bq.iv && isAmm(sell))) {
+        if (crossesSingleMaker(buy, bq, sell, sq)) inverted.push(evaluatePair(row, buy, sell, cfg, fees, now, spotByUnderlying, indexMedian, true));
+        continue;
+      }
+      candidates.push(evaluatePair(row, buy, sell, cfg, fees, now, spotByUnderlying, indexMedian));
+    }
+  }
+  if (candidates.length === 0) return null;
+  candidates.sort(comparePairs);
+  const [best, ...rest] = candidates;
+  const makerExtras = [...rest.slice(3), ...inverted]
+    .filter((c) => c.flags.includes(MAKER_FLAG) && (c.netAfterCapitalUsdc ?? 0) > 0)
+    .sort((a, b) => (honestTotalNetUsdc(b) ?? -Infinity) - (honestTotalNetUsdc(a) ?? -Infinity))
+    .slice(0, 2);
+  const alternatives = [...rest.slice(0, 3), ...makerExtras];
+  if (alternatives.length > 0) best.alternatives = alternatives.map(toAlternative);
+  const kept = new Set(alternatives);
+  const more = [...rest.slice(3), ...inverted].filter((c) => !kept.has(c) && (c.netAfterCapitalUsdc ?? 0) > 0 && (c.totalNetUsdc ?? 0) > 0);
+  if (more.length > 0) best.moreRoutes = more.map(toAlternative);
+  return best;
+}
+
+function sortSignals(signals: Signal[]): Signal[] {
   signals.sort(
     (a, b) =>
       (b.isOpportunity ? 1 : 0) - (a.isOpportunity ? 1 : 0) ||
@@ -204,18 +240,22 @@ function toAlternative(s: Signal): PairAlternative {
 export const INDEX_DRIFT = 0.005;
 const NOT_SPOT_INDEX: ReadonlySet<Venue> = new Set<Venue>(['olive', 'coincall']);
 
-export function indexDrifted(row: MatchRow, venue: Venue): boolean {
+export function indexDrifted(row: MatchRow, venue: Venue, median: number | null = rowIndexMedian(row)): boolean {
   if (NOT_SPOT_INDEX.has(venue)) return false;
   const own = row.legs[venue]?.quote?.indexPrice;
-  if (own == null || !(own > 0)) return false;
+  if (own == null || !(own > 0) || median == null) return false;
+  return Math.abs(own / median - 1) > INDEX_DRIFT;
+}
+
+/** Median spot index over the contract's venues (at least three), computed once per contract. */
+function rowIndexMedian(row: MatchRow): number | null {
   const all = VENUE_ORDER.filter((v) => !NOT_SPOT_INDEX.has(v))
     .map((v) => row.legs[v]?.quote?.indexPrice)
     .filter((x): x is number => x != null && x > 0)
     .sort((a, b) => a - b);
-  if (all.length < 3) return false;
+  if (all.length < 3) return null;
   const mid = all.length / 2;
-  const median = all.length % 2 ? all[Math.floor(mid)]! : (all[mid - 1]! + all[mid]!) / 2;
-  return Math.abs(own / median - 1) > INDEX_DRIFT;
+  return all.length % 2 ? all[Math.floor(mid)]! : (all[mid - 1]! + all[mid]!) / 2;
 }
 
 function evaluatePair(
@@ -226,6 +266,7 @@ function evaluatePair(
   fees: Partial<Record<Venue, VenueFeeModel>>,
   now: number,
   spotByUnderlying: Record<string, number | null>,
+  indexMedian: number | null,
   ivInverted = false,
 ): Signal {
   const bq = row.legs[buy]!.quote!;
@@ -258,7 +299,7 @@ function evaluatePair(
     else if ((touchSize ?? 0) < cfg.minBookSize) flag('thin_book');
     if (bid != null && ask != null && (ask - bid) / ((ask + bid) / 2) > cfg.maxRelBookWidth) flag('wide_book');
   }
-  if (pair.some((v) => indexDrifted(row, v))) flag('index_drift');
+  if (pair.some((v) => indexDrifted(row, v, indexMedian))) flag('index_drift');
   for (const v of pair) {
     if (!isAmm(v) && row.legs[v]!.quote!.ts < now - cfg.staleQuoteMs) flag('stale');
   }
