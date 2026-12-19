@@ -34,6 +34,7 @@ function Row({ r, now, ended, onSelect }: { r: LastingRunView; now: number; ende
       <td className="num">{ended ? `${minutes(now - ended)} ago` : usd(r.honestUsdc, 0)}</td>
       <td className="num pos-val">{usd(r.peakHonestUsdc, 0)}</td>
       <td className="num">{r.netPerContractUsdc != null ? usd(r.netPerContractUsdc, 2) : '–'} × {fmtSize(r.size)}</td>
+      <td className="num" title="Runs on this route that lasted, in the last 24 h (this one included)">{r.recurrence ? (r.recurrence > 1 ? `↻ ${r.recurrence}` : '1') : '–'}</td>
     </tr>
   );
 }
@@ -65,7 +66,8 @@ export function LastingPanel({ onSelect }: { onSelect: (pairKey: string) => void
       <p className="muted small">
         Gaps that stayed open rather than flashing: a clean, executable venue pair open for
         {t ? ` ${Math.round(t.minMs / 60_000)}+ min peaking at ${usd(t.minUsdc, 0)}+` : ' a while'}, short absences joined
-        {t ? ` (≤ ${Math.round(t.joinMs / 1000)} s)` : ''}. Labelled by what the flags say caused them. Measured since the server started.
+        {t ? ` (≤ ${Math.round(t.joinMs / 1000)} s)` : ''}. Labelled by what the flags say caused them. A route that keeps coming back
+        is posted again only after {t?.realertMs ? `${Math.round(t.realertMs / 60_000)} min` : 'its re-alert window'}; every run is listed here.
       </p>
       {error && <p className="muted">Could not load: {error}</p>}
       {data && (
@@ -75,7 +77,7 @@ export function LastingPanel({ onSelect }: { onSelect: (pairKey: string) => void
             <p className="muted small">Nothing has lasted that long right now.</p>
           ) : (
             <div className="table-wrap"><table>
-              <thead><tr><th>Contract</th><th>Route</th><th>Cause</th><th className="num">Open for</th><th className="num">Now</th><th className="num">Peak</th><th className="num">Net/ctr × size</th></tr></thead>
+              <thead><tr><th>Contract</th><th>Route</th><th>Cause</th><th className="num">Open for</th><th className="num">Now</th><th className="num">Peak</th><th className="num">Net/ctr × size</th><th className="num">Runs 24 h</th></tr></thead>
               <tbody>{data.open.map((r) => <Row key={r.key} r={r} now={now} onSelect={onSelect} />)}</tbody>
             </table></div>
           )}
@@ -84,7 +86,7 @@ export function LastingPanel({ onSelect }: { onSelect: (pairKey: string) => void
             <p className="muted small">None yet.</p>
           ) : (
             <div className="table-wrap"><table>
-              <thead><tr><th>Contract</th><th>Route</th><th>Cause</th><th className="num">Lasted</th><th className="num">Ended</th><th className="num">Peak</th><th className="num">Net/ctr × size</th></tr></thead>
+              <thead><tr><th>Contract</th><th>Route</th><th>Cause</th><th className="num">Lasted</th><th className="num">Ended</th><th className="num">Peak</th><th className="num">Net/ctr × size</th><th className="num">Runs 24 h</th></tr></thead>
               <tbody>{data.ended.slice(0, 100).map((r) => <Row key={`${r.key}|${r.startTs}`} r={r} now={now} ended={r.endedTs} onSelect={onSelect} />)}</tbody>
             </table></div>
           )}

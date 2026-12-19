@@ -27,11 +27,12 @@ import { withDeadline } from './util';
 import type { Storage } from './storage';
 import type { Alerter } from './alerts';
 import { EpisodeTracker, flickerGapMs } from './episodes';
-import { LastingWatch, formatIncident, groupIncidents } from './lastingWatch';
+import { LastingWatch, formatIncident, groupIncidents, loadLastingState, saveLastingState } from './lastingWatch';
 import { PriceAlertWatcher, formatPriceAlert } from './priceAlerts';
 
 /** Incidents posted per cycle; the rest stay due (Discord allows ~5 posts / 2 s per webhook). */
 const LASTING_MAX_PER_CYCLE = 4;
+const LASTING_SAVE_MS = 60_000;
 
 /** Compact projection for the WS push — full rows stay server-side. */
 export function toLiteRows(rows: MatchRow[], pricing?: Omit<Parameters<typeof effectivePrices>[2], 'spot'> & { spots: Record<string, number | null> }): MatchRowLite[] {
@@ -174,7 +175,10 @@ export class Orchestrator extends EventEmitter {
       minMs: cfg.lastingAlertMinMs ?? 5 * 60_000,
       minUsdc: cfg.lastingAlertMinUsdc ?? 25,
       joinMs: flickerGapMs(cfg.pollIntervalMs),
+      realertMs: cfg.lastingRealertMs,
     });
+    const saved = cfg.lastingStateFile ? loadLastingState(cfg.lastingStateFile) : null;
+    if (saved) this.lasting.restore(saved);
     this.priceAlerts = new PriceAlertWatcher(cfg.priceAlerts ?? [], cfg.priceAlertRearmPct ?? 0.01);
     // Static vol pins age — surface when they were set so the UI can nag.
     this.volPinnedAt = Object.keys(cfg.oliveVolOverrides).length > 0 ? Date.now() : null;
@@ -232,6 +236,7 @@ export class Orchestrator extends EventEmitter {
     } catch (err) {
       console.warn('[scheduler] episode flush failed:', err instanceof Error ? err.message : err);
     }
+    this.saveLasting(Date.now(), true);
   }
 
   /**
@@ -401,6 +406,7 @@ export class Orchestrator extends EventEmitter {
       } catch (err) {
         console.warn('[scheduler] lasting watch failed:', err instanceof Error ? err.message : err);
       }
+      this.saveLasting(now);
 
       this.fullRows = new Map(allRows.map((r) => [r.pairKey, r]));
       const payload: CyclePayload = {
@@ -447,7 +453,21 @@ export class Orchestrator extends EventEmitter {
   /** One notice per incident (at most LASTING_MAX_PER_CYCLE a cycle); a run stays due until its notice is delivered. */
   private async sendLastingAlerts(due: ReturnType<LastingWatch['observe']>, now: number): Promise<void> {
     for (const g of groupIncidents(due).slice(0, LASTING_MAX_PER_CYCLE)) {
-      if (await this.alerter!.notify(formatIncident(g, now))) this.lasting.markAlerted(g.runs.map((r) => r.key));
+      if (await this.alerter!.notify(formatIncident(g, now))) this.lasting.markAlerted(g.runs.map((r) => r.key), now);
+    }
+  }
+
+  private lastingSavedAt = 0;
+
+  /** Saves the lasting lane's state when it changed, at most once a LASTING_SAVE_MS (always on stop). */
+  private saveLasting(now: number, force = false): void {
+    const file = this.cfg.lastingStateFile;
+    if (!file || !this.lasting.dirty || (!force && now - this.lastingSavedAt < LASTING_SAVE_MS)) return;
+    try {
+      saveLastingState(file, this.lasting.toJSON(now));
+      this.lastingSavedAt = now;
+    } catch (err) {
+      console.warn('[scheduler] lasting state save failed:', err instanceof Error ? err.message : err);
     }
   }
 
