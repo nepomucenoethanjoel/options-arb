@@ -372,6 +372,18 @@ describe('/api/health', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).not.toHaveProperty('signalsStored');
   });
+
+  it('reports the runtime: last cycle steps, memory; event-loop delay once a minute has passed', async () => {
+    const orch = stubOrchestrator();
+    (orch as unknown as { lastCycleSteps: Record<string, number> }).lastCycleSteps = { underlyings: 9000, persist: 40 };
+    const app = await buildServer({ cfg, orchestrator: orch, storage: {} as Storage });
+    const body = (await app.inject({ url: '/api/health' })).json();
+    await app.close();
+    expect(body.runtime.cycleStepsMs).toEqual({ underlyings: 9000, persist: 40 });
+    expect(body.runtime.eventLoopLastMinute).toBeNull();
+    expect(body.runtime.rssMb).toBeGreaterThan(0);
+    expect(body.runtime.heapUsedMb).toBeGreaterThan(0);
+  });
 });
 
 describe('compression', () => {

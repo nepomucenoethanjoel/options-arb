@@ -151,6 +151,8 @@ export class Orchestrator extends EventEmitter {
   /** Full-detail rows (quotes, greeks) keyed by pair — served via /api/pair. */
   fullRows = new Map<string, MatchRow>();
   private busy = false;
+  /** Synchronous time of each post-read cycle step, last cycle (ms) — /api/health `runtime.cycleStepsMs`. */
+  lastCycleSteps: Record<string, number> = {};
   private readonly venueChains = new LatestChains<Awaited<ReturnType<NonNullable<OptionsVenueAdapter['getChain']>>> | undefined>();
   private timer: NodeJS.Timeout | null = null;
   private running = false;
@@ -311,6 +313,15 @@ export class Orchestrator extends EventEmitter {
         for (const c of r.oliveCaveats) oliveCaveats.add(c);
       }
 
+      const steps: Record<string, number> = { underlyings: Date.now() - t0 };
+      const timed = <T>(name: string, fn: () => T): T => {
+        const s = performance.now();
+        try {
+          return fn();
+        } finally {
+          steps[name] = Math.round((steps[name] ?? 0) + performance.now() - s);
+        }
+      };
       const health: VenueHealthSnapshot = {
         venues: {
           derive: this.derive.getHealth(),
@@ -394,26 +405,27 @@ export class Orchestrator extends EventEmitter {
             if (now - entry.ts > 2 * PERSIST_HARD_FLOOR_MS) this.lastBurstByPair.delete(key);
           }
         }
-        this.storage.recordSignals(toPersist.map(toRecord));
-        this.storage.upsertHealth(Object.values(health.venues).filter((h): h is NonNullable<typeof h> => h != null));
+        timed('persist', () => this.storage.recordSignals(toPersist.map(toRecord)));
+        timed('persist', () => this.storage.upsertHealth(Object.values(health.venues).filter((h): h is NonNullable<typeof h> => h != null)));
       } catch (err) {
         console.warn('[scheduler] persistence failed:', err instanceof Error ? err.message : err);
       }
       await yieldToEventLoop();
       try {
-        this.episodes.observe(allSignals, now, allParity, moreRoutes);
+        timed('episodes', () => this.episodes.observe(allSignals, now, allParity, moreRoutes));
       } catch (err) {
         console.warn('[scheduler] episode tracking failed:', err instanceof Error ? err.message : err);
       }
       let lastingDue: ReturnType<LastingWatch['observe']> = [];
       try {
-        lastingDue = this.lasting.observe(allSignals, now, moreRoutes);
+        lastingDue = timed('lasting', () => this.lasting.observe(allSignals, now, moreRoutes));
       } catch (err) {
         console.warn('[scheduler] lasting watch failed:', err instanceof Error ? err.message : err);
       }
-      this.saveLasting(now);
+      timed('lasting', () => this.saveLasting(now));
       await yieldToEventLoop();
 
+      const payloadStart = performance.now();
       this.fullRows = new Map(allRows.map((r) => [r.pairKey, r]));
       const payload: CyclePayload = {
         ts: Date.now(),
@@ -440,8 +452,10 @@ export class Orchestrator extends EventEmitter {
           volPinnedAt: this.olive.isVolLive() ? null : this.volPinnedAt,
         },
       };
+      steps.payload = Math.round(performance.now() - payloadStart);
       this.latest = payload;
-      this.emit('cycle', payload);
+      timed('broadcast', () => this.emit('cycle', payload));
+      this.lastCycleSteps = steps;
       await yieldToEventLoop();
 
       if (this.alerter) void this.alerter.process(allSignals, this.fullRows);

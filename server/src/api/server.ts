@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import compress from '@fastify/compress';
@@ -229,7 +230,7 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
       rows: filtered ? latest.rows.filter((r) => r.underlying === underlying) : latest.rows,
       signals: filtered ? latest.signals.filter((s) => s.underlying === underlying) : latest.signals,
       underlying,
-      kpi: buildKpis(latest.signals),
+      kpi: kpiOf(latest),
     };
   });
 
@@ -354,6 +355,24 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
 
   // Health never touches the database: the watchdog restarts the service when this takes 10 s, and a cold
   // COUNT(*) over the signals table alone took 5.4 s on the VPS (watchdog restarts, 2026-12-09).
+  // Event-loop delay over the last full minute: how long a request could wait behind the cycle's work.
+  const loopDelay = monitorEventLoopDelay({ resolution: 20 });
+  loopDelay.enable();
+  let loopWindow: { p50Ms: number; p99Ms: number; maxMs: number } | null = null;
+  const loopTimer = setInterval(() => {
+    loopWindow = {
+      p50Ms: Math.round(loopDelay.percentile(50) / 1e6),
+      p99Ms: Math.round(loopDelay.percentile(99) / 1e6),
+      maxMs: Math.round(loopDelay.max / 1e6),
+    };
+    loopDelay.reset();
+  }, 60_000);
+  loopTimer.unref();
+  app.addHook('onClose', async () => {
+    clearInterval(loopTimer);
+    loopDelay.disable();
+  });
+
   app.get('/api/health', async () => {
     const latest = orchestrator.latest;
     const oliveRealtime = olive?.getRealtimeHealth() ?? latest?.realtime ?? null;
@@ -370,6 +389,12 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
       oliveDetail: null,
       oliveRealtime,
       config: overviewConfig,
+      runtime: {
+        eventLoopLastMinute: loopWindow,
+        cycleStepsMs: orchestrator.lastCycleSteps,
+        heapUsedMb: Math.round(process.memoryUsage().heapUsed / 1048576),
+        rssMb: Math.round(process.memoryUsage.rss() / 1048576),
+      },
     };
   });
 
@@ -380,11 +405,22 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
   // Frames are also deflated (permessage-deflate, registered above).
   const clients = new Map<WebSocket, { underlying: string | null; lagging: number }>();
 
+  // One KPI digest per cycle, not one per message (it walks every signal across underlyings).
+  const kpiByCycle = new WeakMap<object, ReturnType<typeof buildKpis>>();
+  const kpiOf = (latest: NonNullable<Orchestrator['latest']>) => {
+    let k = kpiByCycle.get(latest);
+    if (!k) {
+      k = buildKpis(latest.signals);
+      kpiByCycle.set(latest, k);
+    }
+    return k;
+  };
+
   const cycleMessage = (latest: NonNullable<Orchestrator['latest']>, underlying: string): string =>
     JSON.stringify({
       type: 'cycle',
       ...metaOf(latest),
-      kpi: buildKpis(latest.signals),
+      kpi: kpiOf(latest),
       underlying,
       rows: latest.rows.filter((r) => r.underlying === underlying),
       signals: latest.signals.filter((s) => s.underlying === underlying),
@@ -394,7 +430,7 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
     JSON.stringify({
       type: 'cycle',
       ...metaOf(latest),
-      kpi: buildKpis(latest.signals),
+      kpi: kpiOf(latest),
       underlying: null,
       rows: [],
       signals: [],
