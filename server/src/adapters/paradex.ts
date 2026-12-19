@@ -91,15 +91,36 @@ export function parseParadexMarket(m: RawMarket, underlying: string): OptionInst
   };
 }
 
+// One ALL summary (~9 MB) and one market list serve every underlying in a cycle: index and parse
+// each once per read, not once per underlying.
+const summaryIndex = new WeakMap<RawSummary[], Map<string | undefined, RawSummary>>();
+const parsedMarkets = new WeakMap<RawMarket[], Map<string, OptionInstrument[]>>();
+
+function instrumentsFor(markets: RawMarket[], underlying: string): OptionInstrument[] {
+  let byUnderlying = parsedMarkets.get(markets);
+  if (!byUnderlying) parsedMarkets.set(markets, (byUnderlying = new Map()));
+  let list = byUnderlying.get(underlying);
+  if (!list) {
+    list = [];
+    for (const m of markets) {
+      const inst = parseParadexMarket(m, underlying);
+      if (inst) list.push(inst);
+    }
+    byUnderlying.set(underlying, list);
+  }
+  return list;
+}
+
 export function mapParadexChain(markets: RawMarket[], summary: RawSummary[], underlying: string, now: number): { instruments: OptionInstrument[]; quotes: OptionQuote[] } {
-  const bySymbol = new Map(summary.map((s) => [s.symbol, s]));
+  let bySymbol = summaryIndex.get(summary);
+  if (!bySymbol) summaryIndex.set(summary, (bySymbol = new Map(summary.map((s) => [s.symbol, s]))));
   const flags = PARADEX_BASES[underlying]?.flags;
   const instruments: OptionInstrument[] = [];
   const quotes: OptionQuote[] = [];
-  for (const m of markets) {
-    const inst = parseParadexMarket(m, underlying);
-    const s = inst ? bySymbol.get(inst.instrumentId) : undefined;
-    if (!inst || !s) continue;
+  for (const parsed of instrumentsFor(markets, underlying)) {
+    const s = bySymbol.get(parsed.instrumentId);
+    if (!s) continue;
+    const inst = { ...parsed };
     const bid = pos(s.bid);
     const ask = pos(s.ask);
     instruments.push(inst);

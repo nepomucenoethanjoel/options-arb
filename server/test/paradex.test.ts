@@ -33,6 +33,14 @@ describe('Paradex markets', () => {
 describe('Paradex chain mapping (live fixture)', () => {
   const { instruments, quotes } = mapParadexChain(markets, summary, 'BTC', 0);
 
+  it('a second underlying on the same read reuses the index without sharing instrument objects', () => {
+    const again = mapParadexChain(markets, summary, 'BTC', 0);
+    expect(again.instruments).toEqual(instruments);
+    again.instruments[0]!.strike = -1;
+    expect(mapParadexChain(markets, summary, 'BTC', 0).instruments[0]!.strike).toBe(instruments[0]!.strike);
+    expect(mapParadexChain(markets, summary, 'ETH', 0).instruments.every((i) => i.underlying === 'ETH')).toBe(true);
+  });
+
   it('prices are USD per coin, sizes in coin; a blank bid is a missing side', () => {
     expect(instruments).toHaveLength(3);
     const p = quotes.find((q) => q.instrumentId === 'BTC-USD-10NOV26-76000-P')!;
