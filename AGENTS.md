@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 513 tests (incl. a golden
+1. **The verification stack is load-bearing.** 515 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -91,7 +91,8 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
   so liquidation sits 5σ / 4σ / 3σ away (`contractsForSigmas`, σ = IV·√T, touch odds 2·N(−σ)).
   With the owner's Hypercall account loaded (`web/src/hypercallAccount.ts`: public `/portfolio?wallet=`, read
   in the browser, address only in localStorage — row 109) a Hypercall short is stacked on the whole book
-  (`shared/src/math/hypercallAccount.ts`), and `AccountPanel` shows the account's liquidation per underlying. Book flags read only the side each leg trades; `wide_book` and `price_distortion`
+  (`shared/src/math/hypercallAccount.ts`), `AccountPanel` shows the account's liquidation per underlying, and the profit table's
+  Fits column (`ProfitTable.tsx` `fitsByPair`) shows how much of each profitable Hypercall-sell row the account can still carry. Book flags read only the side each leg trades; `wide_book` and `price_distortion`
   are informational.
 - Adding a venue: adapter with `getChain` + fixture test from a captured live
   response, a `VENUE_SPECS` entry, a fee model, a raw fetcher in

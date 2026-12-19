@@ -16,7 +16,7 @@ export function usd(v: number | null | undefined, dp = 2): string {
  * limits like 0.49 ZEC) keep a decimal instead of rounding to "0". */
 export function fmtSize(v: number | null | undefined): string {
   if (v == null) return '–';
-  return v >= 10 ? v.toFixed(0) : v.toFixed(1);
+  return v >= 10 ? v.toFixed(0) : v.toFixed(2);
 }
 
 export function expiryLabel(expiryDate: string): string {

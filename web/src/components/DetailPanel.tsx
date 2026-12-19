@@ -82,6 +82,14 @@ export function DetailPanel({
     ? VENUE_ORDER.find((v) => (v === signal.buyVenue || v === signal.sellVenue) && VENUE_SPECS[v].quoteKind !== 'amm_synthetic')
     : undefined;
   const otherVenue = refVenue === signal?.buyVenue ? signal?.sellVenue : signal?.buyVenue;
+  const loadedAt = Date.now();
+  // Each venue prices off its own index, read at its own time. Two quotes taken at different index levels
+  // differ by about |Δ| × the index gap per contract — a gap that is timing or index level, not price.
+  const sellQ = signal?.sellVenue ? row?.legs[signal.sellVenue]?.quote : null;
+  const buyQ = signal?.buyVenue ? row?.legs[signal.buyVenue]?.quote : null;
+  const idxGap = sellQ?.indexPrice != null && buyQ?.indexPrice != null ? sellQ.indexPrice - buyQ.indexPrice : null;
+  const legDelta = Math.abs(sellQ?.greeks?.delta ?? buyQ?.greeks?.delta ?? NaN);
+  const idxGapUsd = idxGap != null && Number.isFinite(legDelta) ? legDelta * Math.abs(idxGap) : null;
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
@@ -93,7 +101,7 @@ export function DetailPanel({
 
         <table className="venue-quotes">
           <thead>
-            <tr><th>Venue</th><th>IV</th><th>Bid</th><th>Ask</th><th>Mark / premium</th></tr>
+            <tr><th>Venue</th><th>IV</th><th>Bid</th><th>Ask</th><th>Mark / premium</th><th title="The underlying price this venue quotes against">Index</th><th title="Quote age when this drawer loaded">Age</th></tr>
           </thead>
           <tbody>
             {legVenues.map((v) => {
@@ -111,6 +119,8 @@ export function DetailPanel({
                   <td className="mono">{q?.bid != null ? q.bid.toFixed(2) : '–'}{q?.bidSize != null ? <span className="muted small"> ×{num(q.bidSize, 1)}</span> : null}</td>
                   <td className="mono">{q?.ask != null ? q.ask.toFixed(2) : '–'}{q?.askSize != null ? <span className="muted small"> ×{num(q.askSize, 1)}</span> : null}</td>
                   <td className="mono">{usd(q?.mark)}</td>
+                  <td className="mono">{q?.indexPrice != null ? num(q.indexPrice, 2) : '–'}</td>
+                  <td className="mono">{q?.ts ? `${Math.max(0, Math.round((loadedAt - q.ts) / 1000))}s` : '–'}</td>
                 </tr>
               );
             })}
@@ -119,6 +129,15 @@ export function DetailPanel({
         <div className="kv-grid">
           <div><span className="k">Spread</span><span className="v mono">{signal ? `${signal.ivSpreadVols} vol pts / ${signal.ivSpreadBps} bps` : '–'}</span></div>
           <div><span className="k">Tenor</span><span className="v mono">{row ? daysTo(row.expiryTs) : '–'} → {row ? expiryLabel(row.expiryDate) : ''}</span></div>
+          {idxGap != null && signal?.buyVenue && signal.sellVenue && Math.abs(idxGap) > 0 && (
+            <div className="kv-wide">
+              <span className="k">Index gap</span>
+              <span className="v mono" title="The two legs were quoted against different underlying prices (different index or different moment). That much of the price gap is index level, not edge.">
+                {venueLabel(signal.sellVenue)} {num(sellQ!.indexPrice!, 2)} vs {venueLabel(signal.buyVenue)} {num(buyQ!.indexPrice!, 2)} ({idxGap > 0 ? '+' : ''}{num(idxGap, 2)})
+                {idxGapUsd != null && <span className="muted small"> · × |Δ| {legDelta.toFixed(2)} ≈ {usd(idxGapUsd)}/ctr</span>}
+              </span>
+            </div>
+          )}
           {row?.matchType === 'unmatched_no_counterpart' && row.unmatchedReason && (
             <div className="kv-wide"><span className="k">Unmatched</span><span className="v small">{row.unmatchedReason}</span></div>
           )}

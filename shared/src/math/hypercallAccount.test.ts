@@ -88,3 +88,25 @@ describe('planHypercallUnderlying', () => {
     expect(over.sigmas).toBeLessThan(3);
   });
 });
+
+describe('maxAdditionalContracts in fractional steps', () => {
+  // BTC Dec-17 45,250C, 3 h out (2026-12-17 screens): $20,767.55 available, sold at $84.41, 45.3% IV.
+  // Hypercall showed $6,679.67 IM per contract (≈3.1 fit); this model asks ~$7,064 (2.94) — conservative.
+  const tau = 3 / 8760;
+  const input = { spot: 45_083, legs: [], equity: 20_767.55, imRequired: 0, mmRequired: 0, sigmaVol: 0.453, sigmaTau: tau };
+  const leg = { kind: 'call' as const, strike: 45_250, tauYears: tau, vol: 0.453 };
+  const avail = (n: number) => planHypercallUnderlying(input, { leg: { ...leg, amount: -n }, price: 84.41 })!.available;
+  it('finds the last 0.01 that fits; whole contracts round it down', () => {
+    const n = maxAdditionalContracts(input, leg, 'sell', 84.41, 1_000_000, 0.01);
+    expect(n).toBeGreaterThan(2.5);
+    expect(n).toBeLessThan(3.2);
+    expect(avail(n)).toBeGreaterThanOrEqual(0);
+    expect(avail(n + 0.01)).toBeLessThan(0);
+    expect(maxAdditionalContracts(input, leg, 'sell', 84.41)).toBe(Math.floor(n));
+  });
+  it('stops at the cap (the book size)', () => {
+    expect(maxAdditionalContracts(input, leg, 'sell', 84.41, 1.37, 0.01)).toBe(1.37);
+    expect(maxAdditionalContracts(input, leg, 'sell', 84.41, 0.004, 0.01)).toBe(0);
+  });
+});
+
