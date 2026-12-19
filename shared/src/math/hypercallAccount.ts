@@ -183,13 +183,21 @@ export function planHypercallUnderlying(
   };
 }
 
-/** The most contracts of `add` the account can open: equity covers IM after the trade (docs margining). */
-export function maxAdditionalContracts(p: AccountUnderlyingInput, leg: Omit<PortfolioOption, 'amount'>, side: 'sell' | 'buy', price: number, cap = 1_000_000): number {
+/**
+ * The most contracts of `add` the account can open: equity covers IM after the trade (docs margining).
+ * Searched in whole multiples of `step` (1 by default; 0.01 for fractional sizes such as BTC), up to `cap`.
+ */
+export function maxAdditionalContracts(p: AccountUnderlyingInput, leg: Omit<PortfolioOption, 'amount'>, side: 'sell' | 'buy', price: number, cap = 1_000_000, step = 1): number {
+  if (step === 1) return searchUnits(p, leg, side, price, cap, 1);
+  return +(searchUnits(p, leg, side, price, Math.floor(cap / step + 1e-9), step) * step).toFixed(10);
+}
+
+function searchUnits(p: AccountUnderlyingInput, leg: Omit<PortfolioOption, 'amount'>, side: 'sell' | 'buy', price: number, cap: number, unit: number): number {
   const fits = (n: number) => {
-    const plan = planHypercallUnderlying(p, { leg: { ...leg, amount: side === 'sell' ? -n : n }, price }, 'none');
+    const plan = planHypercallUnderlying(p, { leg: { ...leg, amount: (side === 'sell' ? -n : n) * unit }, price }, 'none');
     return plan != null && plan.available >= 0;
   };
-  if (!fits(1)) return 0;
+  if (cap < 1 || !fits(1)) return 0;
   let lo = 1;
   let hi = 2;
   while (hi < cap && fits(hi)) {

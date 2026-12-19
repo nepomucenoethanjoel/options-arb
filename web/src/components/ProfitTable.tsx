@@ -7,9 +7,10 @@ import {
   useReactTable,
   type SortingState,
 } from '@tanstack/react-table';
-import { isHeadlineProfitable, isTwoLegExecutable, type MatchRowLite, type Signal } from '@options-arb/shared';
+import { isHeadlineProfitable, isTwoLegExecutable, maxAdditionalContracts, MS_PER_YEAR, type MatchRowLite, type Signal } from '@options-arb/shared';
 import { directionLabel } from '../venues';
-import { daysTo, expiryLabel } from '../format';
+import { daysTo, expiryLabel, fmtSize } from '../format';
+import { pricedUnderlying, useHypercallAccount, type AccountState } from '../hypercallAccount';
 
 const col = createColumnHelper<MatchRowLite & { signal?: Signal }>();
 
@@ -32,6 +33,30 @@ function DirectionBadge({ signal }: { signal?: Signal }) {
       {exec ? '2-LEG' : 'LP-ONLY'}
     </span>
   );
+}
+
+/**
+ * Contracts of each profitable Hypercall-sell row the owner's Hypercall account can still open (portfolio
+ * margin, stacked on its book), capped at the book size, in 0.01 steps. Hypercall margins the short alone —
+ * the hedge sits on another venue. Null when no account is loaded, it is not portfolio-margined, or it holds
+ * perps on this underlying (the model does not move them) — as in the drawer's calculator.
+ */
+export function fitsByPair(account: AccountState, underlying: string | undefined, rows: Array<MatchRowLite & { signal?: Signal }>, now: number): Map<string, number> | null {
+  if (!underlying || account.account?.mode !== 'portfolio') return null;
+  const priced = pricedUnderlying(account, underlying, now);
+  if (!priced || priced.others.length > 0) return null;
+  const out = new Map<string, number>();
+  for (const r of rows) {
+    const s = r.signal;
+    if (!s || s.sellVenue !== 'hypercall' || s.exitPriceUsdc == null || !((s.netAfterCapitalUsdc ?? 0) > 0)) continue;
+    const vol = r.venues.hypercall?.iv ?? null;
+    const tauYears = (r.expiryTs - now) / MS_PER_YEAR;
+    if (vol == null || !(vol > 0) || !(tauYears > 0)) continue;
+    const leg = { kind: r.kind, strike: r.strike, tauYears, vol };
+    const input = { ...priced.input, sigmaVol: vol, sigmaTau: tauYears };
+    out.set(r.pairKey, maxAdditionalContracts(input, leg, 'sell', s.exitPriceUsdc, s.maxExecutableSize ?? 1_000_000, 0.01));
+  }
+  return out;
 }
 
 function RiskIcon({ signal }: { signal?: Signal }) {
@@ -64,6 +89,10 @@ export function ProfitTable({
     if (preset === 'all' || showHidden) return enriched;
     return enriched.filter((r) => (preset === 'profitable' ? rowClass(r) === 'profitable' : rowClass(r) !== 'noise'));
   }, [rows, signalsByPair, preset, showHidden]);
+
+  const underlying = rows[0]?.underlying;
+  const account = useHypercallAccount(underlying);
+  const fits = useMemo(() => fitsByPair(account, underlying, data, Date.now()), [account, underlying, data]);
 
   const hiddenCount = useMemo(() => {
     const enriched = rows.map((r) => ({ ...r, signal: signalsByPair.get(r.pairKey) }));
@@ -114,11 +143,27 @@ export function ProfitTable({
       col.accessor((r) => r.signal?.maxExecutableSize ?? -1, {
         id: 'size',
         header: 'Size',
-        cell: (c) => {
-          const v = c.row.original.signal?.maxExecutableSize;
-          return <span className="mono">{v != null ? v.toFixed(0) : '–'}</span>;
-        },
+        cell: (c) => <span className="mono">{fmtSize(c.row.original.signal?.maxExecutableSize)}</span>,
       }),
+      ...(fits
+        ? [
+            col.accessor((r) => fits.get(r.pairKey) ?? -1, {
+              id: 'fits',
+              header: 'Fits',
+              cell: (c) => {
+                const n = fits.get(c.row.original.pairKey);
+                const net = c.row.original.signal?.netAfterCapitalUsdc;
+                if (n == null) return <span className="muted">–</span>;
+                return (
+                  <span className="mono" title="Contracts your Hypercall account can still sell here (its portfolio margin on your current book, capped at the book size) and the net they earn. The hedge leg needs capital on its own venue.">
+                    {fmtSize(n)}
+                    {net != null && <span className="muted small"> · {net * n >= 0 ? '+' : ''}{(net * n).toFixed(0)}</span>}
+                  </span>
+                );
+              },
+            }),
+          ]
+        : []),
       col.accessor((r) => r.signal?.totalNetUsdc ?? -Infinity, {
         id: 'total',
         header: 'TOTAL $',
@@ -146,7 +191,7 @@ export function ProfitTable({
         cell: (c) => <RiskIcon signal={c.row.original.signal} />,
       }),
     ],
-    [],
+    [fits],
   );
 
   const table = useReactTable({
@@ -186,7 +231,7 @@ export function ProfitTable({
           })}
           {table.getRowModel().rows.length === 0 && (
             <tr>
-              <td colSpan={8} className="muted" style={{ textAlign: 'center', padding: '28px' }}>
+              <td colSpan={columns.length} className="muted" style={{ textAlign: 'center', padding: '28px' }}>
                 {preset === 'profitable'
                   ? 'No profitable rows right now — every spread is negative after fees, capital drag, and pool capacity.'
                   : 'No rows for this filter.'}
