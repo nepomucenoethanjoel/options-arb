@@ -95,6 +95,7 @@ export class OliveAdapter implements OptionsVenueAdapter {
   private readonly onchainHealth: HealthTracker;
   private readonly opts: OliveAdapterOptions;
   private stateCache = new Map<string, { ts: number; state: VenueMarketState }>();
+  private restPing: { ts: number; ok: Promise<boolean> } | null = null;
   private marketFileCache = new Map<string, { ts: number; data: OliveMarketFileData | null }>();
   /** Underlyings whose last fetched market file was frozen (asOf too old). */
   private staleMarketFiles = new Set<string>();
@@ -273,13 +274,18 @@ export class OliveAdapter implements OptionsVenueAdapter {
 
     const caveats: string[] = [];
     if (this.rest) {
-      try {
-        await this.rest.health();
-        this.restHealth.ok();
-      } catch (e) {
-        this.restHealth.fail(e);
-        caveats.push('rest_unreachable');
+      // One ping serves every underlying for STATE_CACHE_TTL_MS (it was one per underlying per cycle).
+      if (!this.restPing || Date.now() - this.restPing.ts >= STATE_CACHE_TTL_MS) {
+        const rest = this.rest;
+        this.restPing = {
+          ts: Date.now(),
+          ok: rest.health().then(
+            () => (this.restHealth.ok(), true),
+            (e) => (this.restHealth.fail(e), false),
+          ),
+        };
       }
+      if (!(await this.restPing.ok)) caveats.push('rest_unreachable');
     }
 
     const u = underlying.toUpperCase();

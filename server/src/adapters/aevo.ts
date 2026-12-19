@@ -6,7 +6,7 @@ import type {
   Venue,
   VenueHealth,
 } from '@options-arb/shared';
-import { HealthTracker, RateLimiter, fetchWithTimeout } from '../util';
+import { BackoffLimiter, HealthTracker, fetchWithTimeout } from '../util';
 
 /**
  * Aevo options — public REST, no key (read live 2026-11-22, DATA_SOURCES row 91):
@@ -93,10 +93,15 @@ export function mapAevoChain(chain: AevoChain, underlying: string, index: number
   return { instruments, quotes };
 }
 
+/** 5/s; the 2.5/s it ran at before row 115 is the fallback after a 429. */
+export const AEVO_FAST_PACE = { minIntervalMs: 200, windowMs: 2_000, maxPerWindow: 10 } as const;
+export const AEVO_SAFE_PACE = { minIntervalMs: 250, windowMs: 2_000, maxPerWindow: 5 } as const;
+
 export class AevoAdapter implements OptionsVenueAdapter {
   readonly venue: Venue = 'aevo';
   private readonly health = new HealthTracker('aevo', 'aevo:rest', 90_000);
-  private readonly limiter = new RateLimiter(250, 2_000, 5);
+  // No published number: 429 + X-RETRY-AFTER (ns) is the documented signal (row 115).
+  readonly limiter = new BackoffLimiter(AEVO_FAST_PACE, AEVO_SAFE_PACE, 10 * 60_000);
   private readonly markets = new Map<string, { ts: number; expiries: string[] }>();
 
   constructor(private readonly baseUrl: string = AEVO_BASE_URL) {}
@@ -108,6 +113,7 @@ export class AevoAdapter implements OptionsVenueAdapter {
   private async get<T>(path: string): Promise<T> {
     await this.limiter.acquire();
     const res = await fetchWithTimeout(`${this.baseUrl}${path}`, { headers: { Accept: 'application/json' } });
+    if (res.status === 429) this.limiter.throttled(Number(res.headers.get('x-retry-after')) / 1e6);
     if (!res.ok) throw new Error(`Aevo ${path}: HTTP ${res.status}`);
     return (await res.json()) as T;
   }

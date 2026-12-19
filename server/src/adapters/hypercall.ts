@@ -6,7 +6,7 @@ import type {
   Venue,
   VenueHealth,
 } from '@options-arb/shared';
-import { HealthTracker, RateLimiter, fetchWithTimeout } from '../util';
+import { BackoffLimiter, HealthTracker, fetchWithTimeout } from '../util';
 
 /**
  * Hypercall (HyperEVM options, off-chain matching) — public REST, no key
@@ -31,6 +31,9 @@ import { HealthTracker, RateLimiter, fetchWithTimeout } from '../util';
 
 export const HYPERCALL_BASE_URL = 'https://api.hypercall.xyz';
 const HYPERCALL_LISTING_TTL_MS = 10 * 60_000;
+/** 5/s (half the docs' default 600/min wallet tier); the 2.5/s it ran at before row 115 is the fallback after a 429. */
+export const HYPERCALL_FAST_PACE = { minIntervalMs: 200, windowMs: 2_000, maxPerWindow: 10 } as const;
+export const HYPERCALL_SAFE_PACE = { minIntervalMs: 250, windowMs: 2_000, maxPerWindow: 5 } as const;
 const NAME_RE = /^([A-Z0-9]+)-(\d{8})-([\d.]+)-([CP])$/;
 /** App underlying → Hypercall symbol where they differ (indices on Hyperliquid's xyz oracles; row 105). */
 export const HYPERCALL_SYMBOLS: Record<string, string> = { US500: 'SP500', US100: 'XYZ100' };
@@ -132,7 +135,9 @@ export function mapHypercallSummary(
 export class HypercallAdapter implements OptionsVenueAdapter {
   readonly venue: Venue = 'hypercall';
   private readonly health = new HealthTracker('hypercall', 'hypercall:rfq', 90_000);
-  private readonly limiter = new RateLimiter(250, 2_000, 5);
+  // Docs give per-wallet read limits (default 600/min) and 429 + Retry-After; public reads carry no
+  // X-RateLimit headers. Half the default tier, 2.5/s after a 429 (row 115).
+  readonly limiter = new BackoffLimiter(HYPERCALL_FAST_PACE, HYPERCALL_SAFE_PACE, 10 * 60_000);
 
   private listing: { ts: number; read: Promise<Set<string> | null> } | null = null;
 
@@ -181,6 +186,7 @@ export class HypercallAdapter implements OptionsVenueAdapter {
         `${this.baseUrl}/options-summary?currency=${encodeURIComponent(symbol)}&kind=option&include_rfq_provider_quotes=true`,
         { headers: { Accept: 'application/json', 'Accept-Encoding': 'gzip' } },
       );
+      if (res.status === 429) this.limiter.throttled(Number(res.headers.get('retry-after')) * 1000);
       if (!res.ok) throw new Error(`Hypercall options-summary ${underlying}: HTTP ${res.status}`);
       const body = (await res.json()) as { result?: RawSummary[] };
       if (!Array.isArray(body.result)) throw new Error(`Hypercall options-summary ${underlying}: no result array`);

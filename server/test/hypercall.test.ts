@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HYPERCALL_SYMBOLS, HypercallAdapter, mapHypercallSummary } from '../src/adapters/hypercall';
+import { HYPERCALL_FAST_PACE, HYPERCALL_SAFE_PACE, HYPERCALL_SYMBOLS, HypercallAdapter, mapHypercallSummary } from '../src/adapters/hypercall';
 
 /** Trimmed real options-summary (ETH, include_rfq_provider_quotes=true) captured 2026-10-28. */
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/hypercall-eth.json', import.meta.url), 'utf8'));
@@ -57,6 +57,18 @@ describe('Hypercall mapping (live fixture)', () => {
 
 describe('HypercallAdapter.getChain', () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it('a 429 slows the adapter to the safe pace and fails only that read (row 115)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      String(url).includes('/markets')
+        ? { ok: true, status: 200, json: async () => ({ data: [{ underlying: 'BTC' }] }) }
+        : { ok: false, status: 429, headers: new Headers({ 'retry-after': '0' }), json: async () => ({}) },
+    ));
+    const a = new HypercallAdapter('https://x');
+    expect(a.limiter.pace()).toEqual(HYPERCALL_FAST_PACE);
+    await expect(a.getChain('BTC')).rejects.toThrow('HTTP 429');
+    expect(a.limiter.pace()).toEqual(HYPERCALL_SAFE_PACE);
+  });
 
   it('maps the result array and marks health ok; an empty result (SOL) is an empty chain', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
