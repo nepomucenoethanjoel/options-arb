@@ -69,6 +69,25 @@ export function toLiteRows(rows: MatchRow[], pricing?: Omit<Parameters<typeof ef
   }));
 }
 
+/**
+ * toLiteRows with a turn of the event loop every `chunk` rows: the same rows. Building ~28k lite rows took
+ * 0.9–2.6 s in one stretch on the VPS (2026-12-19, /api/health runtime.cycleStepsMs.payload), whose vCPU runs
+ * this code ~15× slower than a desktop.
+ */
+export async function toLiteRowsYielding(
+  rows: MatchRow[],
+  pricing: Parameters<typeof toLiteRows>[1],
+  yieldFn: () => Promise<void>,
+  chunk = 2000,
+): Promise<MatchRowLite[]> {
+  const out: MatchRowLite[] = [];
+  for (let i = 0; i < rows.length; i += chunk) {
+    if (i > 0) await yieldFn();
+    out.push(...toLiteRows(rows.slice(i, i + chunk), pricing));
+  }
+  return out;
+}
+
 export interface CyclePayload {
   ts: number;
   durationMs: number;
@@ -425,12 +444,23 @@ export class Orchestrator extends EventEmitter {
       timed('lasting', () => this.saveLasting(now));
       await yieldToEventLoop();
 
-      const payloadStart = performance.now();
+      // payload = synchronous time only, summed over the slices (the yields between them excluded).
+      let sliceStart = performance.now();
+      let payloadMs = 0;
       this.fullRows = new Map(allRows.map((r) => [r.pairKey, r]));
+      const liteRows = await toLiteRowsYielding(
+        allRows,
+        { fees: feeModels(this.feeConfig()), spots, now, staleQuoteMs: this.staleQuoteMs() },
+        async () => {
+          payloadMs += performance.now() - sliceStart;
+          await yieldToEventLoop();
+          sliceStart = performance.now();
+        },
+      );
       const payload: CyclePayload = {
         ts: Date.now(),
         durationMs: Date.now() - t0,
-        rows: toLiteRows(allRows, { fees: feeModels(this.feeConfig()), spots, now, staleQuoteMs: this.staleQuoteMs() }),
+        rows: liteRows,
         signals: allSignals,
         parity: allParity,
         health,
@@ -452,7 +482,7 @@ export class Orchestrator extends EventEmitter {
           volPinnedAt: this.olive.isVolLive() ? null : this.volPinnedAt,
         },
       };
-      steps.payload = Math.round(performance.now() - payloadStart);
+      steps.payload = Math.round(payloadMs + performance.now() - sliceStart);
       this.latest = payload;
       timed('broadcast', () => this.emit('cycle', payload));
       this.lastCycleSteps = steps;
