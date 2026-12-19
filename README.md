@@ -136,7 +136,7 @@ generic webhook. `ALERTS_ENABLED=true` turns them on;
 REST: `/api/overview`, `/api/opportunities`, `/api/pair?pairKey=…`,
 `/api/history`, `/api/surface`, `/api/parity`, `/api/episodes/summary`,
 `/api/olive-pools`, `/api/callput-fills`, `/api/maker-hits`, `/api/lasting`, `/api/contract-watch`, `/api/health`. WebSocket pushes each cycle for the subscribed underlying;
-the dashboard polls REST only while the socket is down. REST responses are gzip/brotli-compressed and
+the dashboard polls REST only while the socket is down. REST responses are gzip-compressed (brotli is off: slower on the VPS for ~3% less) and
 WebSocket frames use permessage-deflate. `/api/episodes/summary` serves its last result at once and
 refreshes in the background past 30 s, so only the first request after a restart waits for the scan.
 

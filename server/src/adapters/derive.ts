@@ -22,14 +22,17 @@ import { HealthTracker, RateLimiter, fetchWithTimeout } from '../util';
  *  - get_latest_signed_feeds nests: spot_data.{CCY}.price and
  *    vol_data.{CCY}.{expirySec}.vol_data.SVI_*; SVI params are normalized by
  *    SVI_refTau (IV = sqrt(w/refTau) at any strike).
- *  - v3 REST was observed returning zeroed books; the legacy host populates
- *    them, so bid/ask/OI can be merged from there.
+ *  - v3 REST was observed returning zeroed books (2026-09); the legacy host populated
+ *    them. Merge mode asks legacy only when a whole v3 expiry has no book, and backs
+ *    off after a legacy failure: every call spends a rate-limit token (row 113).
  *  - Public rate limits: 5 TPS / 25 req per 5s per IP.
  */
 
 const INSTRUMENT_NAME_RE = /^([A-Z0-9]+)-(\d{8})-([\d_]+)-([CP])(?:-\d+)?$/;
 const INSTRUMENT_CACHE_TTL_MS = 60 * 60 * 1000;
 const FEED_CACHE_TTL_MS = 5 * 60 * 1000;
+/** After a legacy-host failure, merge mode skips it this long before one probe. */
+export const DERIVE_LEGACY_BACKOFF_MS = 10 * 60 * 1000;
 
 /** Derive serializes every numeric as a string — parse defensively. */
 function toNum(v: unknown): number | null {
@@ -229,6 +232,7 @@ export class DeriveAdapter implements OptionsVenueAdapter {
   private readonly health = new HealthTracker('derive', 'derive:v3-rest', 90_000);
   private readonly legacyHealth = new HealthTracker('derive', 'derive:legacy-rest', 90_000);
   private readonly bookSource: 'merge' | 'v3' | 'legacy';
+  private legacyRetryAt = 0;
 
   private instrumentCache = new Map<string, { ts: number; rows: OptionInstrument[] }>();
   private feedCache = new Map<string, { ts: number; feeds: FeedsResponse }>();
@@ -296,7 +300,11 @@ export class DeriveAdapter implements OptionsVenueAdapter {
     this.health.ok();
     let entries = Object.entries(v3.tickers ?? {});
 
-    if (this.bookSource !== 'v3' && entries.length > 0) {
+    const v3BooksEmpty = entries.every(([, t]) => !toPx(t.b) && !toPx(t.a));
+    const askLegacy =
+      this.bookSource === 'legacy' ||
+      (this.bookSource === 'merge' && v3BooksEmpty && Date.now() >= this.legacyRetryAt);
+    if (askLegacy && entries.length > 0) {
       try {
         const legacy = await this.legacy.call<{ tickers?: Record<string, RawTickerSlim> }>(
           'public/get_tickers',
@@ -324,6 +332,7 @@ export class DeriveAdapter implements OptionsVenueAdapter {
         }
       } catch {
         // legacy merge is best-effort; keep v3 data
+        this.legacyRetryAt = Date.now() + DERIVE_LEGACY_BACKOFF_MS;
       }
     }
 

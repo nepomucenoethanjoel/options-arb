@@ -396,6 +396,20 @@ describe('compression', () => {
     }
   });
 
+  it('answers a browser that offers brotli with gzip', async () => {
+    const orch = stubOrchestrator();
+    const latest = (orch as unknown as { latest: { rows: Array<Record<string, unknown>> } }).latest;
+    const base = latest.rows[0]!;
+    for (let i = 0; i < 40; i++) latest.rows.push({ ...base, pairKey: `SOL-20261030-${200 + i}-C`, strike: 200 + i });
+    const app = await buildServer({ cfg, orchestrator: orch, storage });
+    try {
+      const res = await app.inject({ url: '/api/overview?underlying=SOL', headers: { 'accept-encoding': 'br, gzip, deflate, zstd' } });
+      expect(res.headers['content-encoding']).toBe('gzip');
+    } finally {
+      await app.close();
+    }
+  });
+
   it('negotiates permessage-deflate on /ws', async () => {
     const app = await buildServer({ cfg, orchestrator: stubOrchestrator(), storage });
     await app.listen({ port: 0, host: '127.0.0.1' });

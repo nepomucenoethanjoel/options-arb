@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DERIVE_FUTURE_SETTLED, expiryDateToTs, mapDeriveTicker, parseDeriveInstrumentName, DeriveAdapter } from '../src/adapters/derive';
+import { DERIVE_FUTURE_SETTLED, DERIVE_LEGACY_BACKOFF_MS, expiryDateToTs, mapDeriveTicker, parseDeriveInstrumentName, DeriveAdapter } from '../src/adapters/derive';
 
 describe('parseDeriveInstrumentName', () => {
   it('parses a standard option name', () => {
@@ -116,5 +116,59 @@ describe('Derive future-settled products (rows 95, 105)', () => {
     expect(mapDeriveTicker('WTI-20261218-82-P', raw as never, 'derive:v3-rest').flags).toEqual(['wrapper_basis']);
     expect(mapDeriveTicker('ANT-20261218-120-C', raw as never, 'derive:v3-rest').flags).toBeUndefined();
     expect(mapDeriveTicker('NVDA-20261218-130-C', raw as never, 'derive:v3-rest').flags).toBeUndefined();
+  });
+});
+
+describe('DeriveAdapter.getTickers legacy merge', () => {
+  // Each legacy call spends a token from the shared 5 TPS budget: 135 expiries × 2 calls stretched
+  // the VPS cycle to ~57 s while the legacy host answered 521 and v3 books were live (row 113).
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const ticker = (b: string, a: string) => ({ b, B: '1', a, A: '1', M: '100', I: '50000' });
+  const route = (v3: Record<string, unknown>, legacy: Record<string, unknown> | 'down') =>
+    vi.fn(async (url: string) => {
+      if (url.startsWith('https://y')) {
+        if (legacy === 'down') return { ok: false, status: 521, text: async () => 'error code: 521' };
+        return { ok: true, status: 200, text: async () => JSON.stringify({ result: { tickers: legacy } }) };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({ result: { tickers: v3 } }) };
+    });
+  const legacyCalls = (m: ReturnType<typeof vi.fn>) => m.mock.calls.filter(([u]) => String(u).startsWith('https://y')).length;
+  const adapter = () => new DeriveAdapter({ baseUrl: 'https://x', legacyUrl: 'https://y', bookSource: 'merge' });
+
+  it('skips legacy when v3 already has a book on the expiry', async () => {
+    const m = route({ 'BTC-20261225-50000-C': ticker('10', '12'), 'BTC-20261225-90000-C': ticker('0', '0') }, {});
+    vi.stubGlobal('fetch', m);
+    const qs = await adapter().getTickers('BTC', '20261225');
+    expect(legacyCalls(m)).toBe(0);
+    expect(qs.find((q) => q.instrumentId === 'BTC-20261225-50000-C')?.bid).toBe(10);
+  });
+
+  it('fills a fully zeroed v3 expiry from legacy', async () => {
+    const m = route({ 'BTC-20261225-50000-C': ticker('0', '0') }, { 'BTC-20261225-50000-C': ticker('9', '11') });
+    vi.stubGlobal('fetch', m);
+    const qs = await adapter().getTickers('BTC', '20261225');
+    expect(legacyCalls(m)).toBe(1);
+    expect(qs[0]).toMatchObject({ bid: 9, ask: 11 });
+  });
+
+  it('backs off after a legacy failure, then probes once more', async () => {
+    // the clock keeps running (the rate limiter waits on it); only the offset jumps
+    const realNow = Date.now.bind(Date);
+    let offset = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + offset);
+    const m = route({ 'BTC-20261225-50000-C': ticker('0', '0') }, 'down');
+    vi.stubGlobal('fetch', m);
+    const a = adapter();
+    await a.getTickers('BTC', '20261225');
+    await a.getTickers('BTC', '20261225');
+    expect(legacyCalls(m)).toBe(1);
+    offset = DERIVE_LEGACY_BACKOFF_MS + 1;
+    const qs = await a.getTickers('BTC', '20261225');
+    expect(legacyCalls(m)).toBe(2);
+    expect(qs).toHaveLength(1);
   });
 });

@@ -170,9 +170,10 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
   const { cfg, orchestrator, storage, olive } = deps;
   const app = Fastify({ logger: false });
   await app.register(cors, { origin: true });
-  // One BTC overview is ~3 MB of JSON; gzip/brotli cut it ~10×. The WS frames are the same JSON, and
-  // browsers negotiate permessage-deflate, so they are compressed too.
-  await app.register(compress, { threshold: 1024 });
+  // One BTC overview is ~3 MB of JSON; gzip cuts it ~7×. Brotli is left out: on the VPS its stream took
+  // 1.8–5.5 s per overview against gzip's ~1.2 s, for a body 3% smaller (2026-12-19). The WS frames are
+  // the same JSON, and browsers negotiate permessage-deflate, so they are compressed too.
+  await app.register(compress, { threshold: 1024, encodings: ['gzip', 'deflate'] });
   await app.register(websocket, { options: { perMessageDeflate: { threshold: 1024 } } });
 
   const overviewConfig = {
