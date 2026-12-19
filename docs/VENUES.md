@@ -36,7 +36,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
   expiry (compact keys: `I` index, `M` mark, `b`/`a` best bid/ask,
   `option_pricing.i` IV, `.f` forward), with the legacy host merged in for
   book fields only when a whole v3 expiry has no book (rows 11–12, 113; legacy answered
-  521 on 2026-12-19, so it backs off 10 min after a failure). Derive is the **anchor chain**: its listings define
+  521 on 2026-12-19, so it backs off 10 min after a failure). Requests are paced at 80% of
+  the live public budget from `public/getRateLimits` (100 per 5 s on 2026-12-19; docs say 25), row 114. Derive is the **anchor chain**: its listings define
   the grid that other venues are matched against.
 - **Fees (row 13):** taker $0.50 per order + min(0.03% × notional, 12.5% ×
   premium); maker min(0.01% × notional, 12.5% × premium).

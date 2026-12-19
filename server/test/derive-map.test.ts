@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DERIVE_FUTURE_SETTLED, DERIVE_LEGACY_BACKOFF_MS, expiryDateToTs, mapDeriveTicker, parseDeriveInstrumentName, DeriveAdapter } from '../src/adapters/derive';
+import { DERIVE_BUDGET_RECHECK_MS, DERIVE_FUTURE_SETTLED, DERIVE_LEGACY_BACKOFF_MS, DERIVE_SAFE_PACE, paceForBudget, expiryDateToTs, mapDeriveTicker, parseDeriveInstrumentName, DeriveAdapter } from '../src/adapters/derive';
 
 describe('parseDeriveInstrumentName', () => {
   it('parses a standard option name', () => {
@@ -89,12 +89,13 @@ describe('DeriveAdapter.getInstruments', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('a currency Derive does not list ("Instrument not found") is an empty chain, cached — not re-asked', async () => {
-    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ error: { message: 'Instrument not found' } }) }));
+    const fetchMock = vi.fn(async (_url: string) => ({ ok: true, status: 200, text: async () => JSON.stringify({ error: { message: 'Instrument not found' } }) }));
     vi.stubGlobal('fetch', fetchMock);
     const a = new DeriveAdapter({ baseUrl: 'https://x', legacyUrl: 'https://y', bookSource: 'v3' });
     expect(await a.getInstruments('DOGE')).toEqual([]);
     expect(await a.getInstruments('DOGE')).toEqual([]);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // the adapter's own budget read (public/getRateLimits) is not an instrument read
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('get_all_instruments'))).toHaveLength(1);
   });
 
   it('other errors still throw', async () => {
@@ -170,5 +171,62 @@ describe('DeriveAdapter.getTickers legacy merge', () => {
     const qs = await a.getTickers('BTC', '20261225');
     expect(legacyCalls(m)).toBe(2);
     expect(qs).toHaveLength(1);
+  });
+});
+
+describe('Derive request pace from the live budget (row 114)', () => {
+  // 135 expiries at the docs' 25 per 5 s took ~28 s a cycle; public/getRateLimits read 100 per 5 s
+  // on 2026-12-19, one shared per-IP counter (41 consumed after 40 calls + the read).
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('paces at 80% of the live window budget, never below the docs-safe pace', () => {
+    expect(paceForBudget(100)).toEqual({ minIntervalMs: 63, windowMs: 5_000, maxPerWindow: 80 });
+    expect(paceForBudget(25)).toEqual(DERIVE_SAFE_PACE);
+    expect(paceForBudget(null)).toEqual(DERIVE_SAFE_PACE);
+    expect(paceForBudget(Number.NaN)).toEqual(DERIVE_SAFE_PACE);
+  });
+
+  const budgetThen = (tickers: () => unknown) =>
+    vi.fn(async (url: string) => {
+      if (String(url).endsWith('public/getRateLimits')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ result: { remaining_non_matching: { remainingPoints: 99, consumedPoints: 1 } } }) };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify(tickers()) };
+    });
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  const tickers = { result: { tickers: { 'BTC-20261225-50000-C': { b: '10', B: '1', a: '12', A: '1', M: '11', I: '50000' } } } };
+
+  it('reads the budget once and speeds up; re-reads only after the recheck interval', async () => {
+    const m = budgetThen(() => tickers);
+    vi.stubGlobal('fetch', m);
+    const a = new DeriveAdapter({ baseUrl: 'https://x', legacyUrl: 'https://y', bookSource: 'v3' });
+    expect(a.pace().maxPerWindow).toBe(DERIVE_SAFE_PACE.maxPerWindow);
+    await a.getTickers('BTC', '20261225');
+    await flush();
+    expect(a.pace()).toEqual({ minIntervalMs: 63, windowMs: 5_000, maxPerWindow: 80 });
+    await a.getTickers('BTC', '20261225');
+    const reads = () => m.mock.calls.filter(([u]) => String(u).endsWith('public/getRateLimits')).length;
+    expect(reads()).toBe(1);
+    const realNow = Date.now.bind(Date);
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + DERIVE_BUDGET_RECHECK_MS + 1);
+    await a.getTickers('BTC', '20261225');
+    expect(reads()).toBe(2);
+  });
+
+  it('a rate-limit refusal drops back to the docs-safe pace', async () => {
+    let refuse = false;
+    const m = budgetThen(() => (refuse ? { error: { code: -32000, message: 'Rate limit exceeded' } } : tickers));
+    vi.stubGlobal('fetch', m);
+    const a = new DeriveAdapter({ baseUrl: 'https://x', legacyUrl: 'https://y', bookSource: 'v3' });
+    await a.getTickers('BTC', '20261225');
+    await flush();
+    expect(a.pace().maxPerWindow).toBe(80);
+    refuse = true;
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await expect(a.getTickers('BTC', '20261225')).rejects.toThrow('Rate limit');
+    expect(a.pace()).toEqual(DERIVE_SAFE_PACE);
   });
 });

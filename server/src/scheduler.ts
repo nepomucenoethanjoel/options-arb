@@ -7,6 +7,7 @@ import {
   type MatchRow,
   type MatchRowLite,
   type FutureQuote,
+  type OptionInstrument,
   type OptionQuote,
   type ParitySignal,
   type Signal,
@@ -500,11 +501,32 @@ export class Orchestrator extends EventEmitter {
     const signals: Signal[] = [];
     const oliveCaveats: string[] = [];
 
-    const [instruments, oliveState, extraChains, futures] = await Promise.all([
-      this.derive.getInstruments(underlying).catch((err) => {
+    // Derive's tickers start as soon as its listing is in, not after every other venue's chain:
+    // waiting on the slowest venue (Aevo/Hypercall, ~10 s) put that in front of Derive's whole pass.
+    const deriveRead = this.derive
+      .getInstruments(underlying)
+      .catch((err) => {
         console.warn(`[scheduler] Derive instruments ${underlying} failed:`, err instanceof Error ? err.message : err);
-        return [];
-      }),
+        return [] as OptionInstrument[];
+      })
+      .then(async (instruments) => {
+        const expiryDates = [...new Set(instruments.map((i) => i.expiryDate))].sort();
+        const limited = this.cfg.deriveMaxExpiries > 0 ? expiryDates.slice(0, this.cfg.deriveMaxExpiries) : expiryDates;
+        // All expiries at once: the adapter's shared rate limiter still paces Derive.
+        // One-by-one per underlying, the deepest chains (ETH, HYPE) waited ~90 s behind
+        // every other underlying's calls and their other venues' quotes went stale (row 98).
+        const perExpiry = await Promise.all(
+          limited.map((expiryDate) =>
+            this.derive.getTickers(underlying, expiryDate).catch((err) => {
+              console.warn(`[scheduler] Derive tickers ${underlying} ${expiryDate} failed:`, err instanceof Error ? err.message : err);
+              return [] as OptionQuote[];
+            }),
+          ),
+        );
+        return { instruments, limited, perExpiry };
+      });
+    const [{ instruments, limited, perExpiry }, oliveState, extraChains, futures] = await Promise.all([
+      deriveRead,
       this.olive.getMarketState(underlying).catch((err) => {
         console.warn(`[scheduler] Olive state ${underlying} failed:`, err instanceof Error ? err.message : err);
         return null;
@@ -539,20 +561,7 @@ export class Orchestrator extends EventEmitter {
       return { underlying, rows, signals, parity: [], spot: null, oliveCaveats };
     }
 
-    const expiryDates = [...new Set(instruments.map((i) => i.expiryDate))].sort();
-    const limited = this.cfg.deriveMaxExpiries > 0 ? expiryDates.slice(0, this.cfg.deriveMaxExpiries) : expiryDates;
     const quotes = new Map<string, OptionQuote>();
-    // All expiries at once: the adapter's shared rate limiter still paces Derive.
-    // One-by-one per underlying, the deepest chains (ETH, HYPE) waited ~90 s behind
-    // every other underlying's calls and their other venues' quotes went stale (row 98).
-    const perExpiry = await Promise.all(
-      limited.map((expiryDate) =>
-        this.derive.getTickers(underlying, expiryDate).catch((err) => {
-          console.warn(`[scheduler] Derive tickers ${underlying} ${expiryDate} failed:`, err instanceof Error ? err.message : err);
-          return [] as OptionQuote[];
-        }),
-      ),
-    );
     for (const qs of perExpiry) for (const q of qs) quotes.set(q.instrumentId, q);
 
     // Underlying spot: a venue index price (Derive first), else Olive's own feeds.
