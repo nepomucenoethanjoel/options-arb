@@ -8,7 +8,9 @@ Type=simple
 User=optionsarb
 Group=optionsarb
 WorkingDirectory=/opt/options-arb/server
-ExecStart=/usr/bin/npm run start
+# node directly, not `npm run start`: npm stayed resident as a second process (~60 MB inside the
+# memory limit). start.mjs runs the bundle CI ships (server/dist), else the source through tsx.
+ExecStart=/usr/bin/node start.mjs
 Restart=always
 RestartSec=5
 # Cap the V8 heap so a cycle spike can't balloon the box (measured steady
