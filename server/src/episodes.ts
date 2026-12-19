@@ -1,4 +1,5 @@
 import { HEADLINE_BLOCKING_FLAGS, honestTotalNetUsdc, type ParitySignal, type Signal, type Venue } from '@options-arb/shared';
+import { yieldToEventLoop } from './util';
 import type { EpisodeCursor, EpisodeRecord, EpisodeSummaryRow, EpisodeTier, Storage } from './storage';
 
 /** The fields a tier decision needs — present on both a Signal and its alternatives. */
@@ -281,7 +282,6 @@ function episodeKey(e: EpisodeRecord): string {
   return `${e.pairKey}|${e.tier}|${e.buyVenue}|${e.sellVenue}|${e.startTs}`;
 }
 
-const yieldToEventLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 /**
  * Summary over the stored episodes without materializing them or monopolizing the event loop: reads

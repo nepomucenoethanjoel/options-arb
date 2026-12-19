@@ -4,6 +4,9 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Lets pending I/O (venue responses, API requests) run before the next synchronous stretch. */
+export const yieldToEventLoop = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
 /**
  * Simple async token bucket: enforces a minimum interval between calls plus a
  * sliding-window cap. A sliding cap of N per window never exceeds N in any
