@@ -115,6 +115,13 @@ async function main(): Promise<void> {
     console.log(
       `[options-arb] first cycle done in ${payload.durationMs}ms: ${payload.rows.length} rows, ${payload.signals.filter((s) => s.isOpportunity).length} opportunities`,
     );
+    // Warm the Episodes tab's default (7-day) summary: its first scan after a restart took ~13 s on the
+    // VPS, and every deploy restarts. The scan yields to the event loop between pages.
+    const t0 = Date.now();
+    void app
+      .inject({ url: '/api/episodes/summary?days=7' })
+      .then((r) => console.log(`[options-arb] episode summary warmed in ${Date.now() - t0}ms (HTTP ${r.statusCode})`))
+      .catch(() => {});
   });
 
   const shutdown = async () => {
