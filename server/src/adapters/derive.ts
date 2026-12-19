@@ -25,12 +25,29 @@ import { HealthTracker, RateLimiter, fetchWithTimeout } from '../util';
  *  - v3 REST was observed returning zeroed books (2026-09); the legacy host populated
  *    them. Merge mode asks legacy only when a whole v3 expiry has no book, and backs
  *    off after a legacy failure: every call spends a rate-limit token (row 113).
- *  - Public rate limits: 5 TPS / 25 req per 5s per IP.
+ *  - Public rate limits: docs reference 5 TPS / 25 req per 5s per IP; the live budget
+ *    (`public/getRateLimits`, the docs' authoritative source) read 100 per 5 s on
+ *    2026-12-19. The adapter paces at a share of the live budget (row 114).
  */
 
 const INSTRUMENT_NAME_RE = /^([A-Z0-9]+)-(\d{8})-([\d_]+)-([CP])(?:-\d+)?$/;
 const INSTRUMENT_CACHE_TTL_MS = 60 * 60 * 1000;
 const FEED_CACHE_TTL_MS = 5 * 60 * 1000;
+/** Docs' public reference budget (25 per 5 s per IP), paced just under: the floor and the fallback. */
+export const DERIVE_SAFE_PACE = { minIntervalMs: 210, windowMs: 5_000, maxPerWindow: 24 } as const;
+/** Share of the live budget spent; the rest is headroom for clock skew and other callers on the IP. */
+export const DERIVE_BUDGET_SHARE = 0.8;
+/** The live budget is re-read this often (one point each). */
+export const DERIVE_BUDGET_RECHECK_MS = 10 * 60_000;
+
+/** Limiter pace for a live per-window budget; the docs-safe pace when unknown or not above it. */
+export function paceForBudget(windowPoints: number | null): { minIntervalMs: number; windowMs: number; maxPerWindow: number } {
+  if (windowPoints == null || !Number.isFinite(windowPoints)) return { ...DERIVE_SAFE_PACE };
+  const max = Math.floor(windowPoints * DERIVE_BUDGET_SHARE);
+  if (max <= DERIVE_SAFE_PACE.maxPerWindow) return { ...DERIVE_SAFE_PACE };
+  return { minIntervalMs: Math.ceil(DERIVE_SAFE_PACE.windowMs / max), windowMs: DERIVE_SAFE_PACE.windowMs, maxPerWindow: max };
+}
+
 /** After a legacy-host failure, merge mode skips it this long before one probe. */
 export const DERIVE_LEGACY_BACKOFF_MS = 10 * 60 * 1000;
 
@@ -233,13 +250,19 @@ export class DeriveAdapter implements OptionsVenueAdapter {
   private readonly legacyHealth = new HealthTracker('derive', 'derive:legacy-rest', 90_000);
   private readonly bookSource: 'merge' | 'v3' | 'legacy';
   private legacyRetryAt = 0;
+  private readonly limiter: RateLimiter;
+  private budgetCheckedAt = 0;
 
   private instrumentCache = new Map<string, { ts: number; rows: OptionInstrument[] }>();
   private feedCache = new Map<string, { ts: number; feeds: FeedsResponse }>();
 
   constructor(opts: DeriveAdapterOptions) {
-    const limiter = new RateLimiter(210, 5_000, 24);
-    this.client = new DeriveHttpClient(opts.baseUrl, limiter, (e) => this.health.fail(e));
+    const limiter = new RateLimiter(DERIVE_SAFE_PACE.minIntervalMs, DERIVE_SAFE_PACE.windowMs, DERIVE_SAFE_PACE.maxPerWindow);
+    this.limiter = limiter;
+    this.client = new DeriveHttpClient(opts.baseUrl, limiter, (e) => {
+      this.health.fail(e);
+      this.onClientError(e);
+    });
     this.legacy = new DeriveHttpClient(opts.legacyUrl, limiter, (e) => this.legacyHealth.fail(e));
     this.bookSource = opts.bookSource;
   }
@@ -252,7 +275,47 @@ export class DeriveAdapter implements OptionsVenueAdapter {
     return this.legacyHealth.snapshot();
   }
 
+  /** Current request pace (per window); see `paceForBudget`. */
+  pace(): { minIntervalMs: number; windowMs: number; maxPerWindow: number } {
+    return this.limiter.pace();
+  }
+
+  /**
+   * Re-reads the live public budget when due, without blocking the caller: calls already
+   * waiting on the limiter pick up the new pace. A failed read keeps the current pace.
+   */
+  private calibrate(): void {
+    const now = Date.now();
+    if (now - this.budgetCheckedAt < DERIVE_BUDGET_RECHECK_MS) return;
+    this.budgetCheckedAt = now;
+    void this.client
+      .call<{ remaining_non_matching?: { remainingPoints?: number; consumedPoints?: number } }>('public/getRateLimits')
+      .then((r) => {
+        const b = r.remaining_non_matching;
+        const points = b && typeof b.remainingPoints === 'number' ? b.remainingPoints + (b.consumedPoints ?? 0) : null;
+        const pace = paceForBudget(points);
+        const prev = this.limiter.pace();
+        this.limiter.configure(pace.minIntervalMs, pace.windowMs, pace.maxPerWindow);
+        if (prev.maxPerWindow !== pace.maxPerWindow) {
+          console.log(`[derive] live budget ${points ?? '?'} per 5 s → pacing ${pace.maxPerWindow} per 5 s`);
+        }
+      })
+      .catch(() => {});
+  }
+
+  /** A rate-limit refusal drops straight to the docs-safe pace until the next budget read. */
+  private onClientError(err: unknown): void {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/rate limit/i.test(msg)) return;
+    if (this.limiter.pace().maxPerWindow !== DERIVE_SAFE_PACE.maxPerWindow) {
+      console.warn(`[derive] rate-limited (${msg.slice(0, 80)}) → back to ${DERIVE_SAFE_PACE.maxPerWindow} per 5 s`);
+    }
+    this.limiter.configure(DERIVE_SAFE_PACE.minIntervalMs, DERIVE_SAFE_PACE.windowMs, DERIVE_SAFE_PACE.maxPerWindow);
+    this.budgetCheckedAt = Date.now();
+  }
+
   async getInstruments(underlying: string): Promise<OptionInstrument[]> {
+    this.calibrate();
     const cached = this.instrumentCache.get(underlying);
     if (cached && Date.now() - cached.ts < INSTRUMENT_CACHE_TTL_MS) return cached.rows;
 
@@ -288,6 +351,7 @@ export class DeriveAdapter implements OptionsVenueAdapter {
   }
 
   async getTickers(underlying: string, expiryDate: string): Promise<OptionQuote[]> {
+    this.calibrate();
     const params = {
       instrument_type: 'option',
       currency: underlying,

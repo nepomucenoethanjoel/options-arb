@@ -6,17 +6,27 @@ export function sleep(ms: number): Promise<void> {
 
 /**
  * Simple async token bucket: enforces a minimum interval between calls plus a
- * sliding-window cap. Derive public limits are 5 TPS / 25 requests per 5s per
- * IP — we stay deliberately under (≈4.7 TPS, 24/5s).
+ * sliding-window cap. A sliding cap of N per window never exceeds N in any
+ * fixed window either. `configure` re-paces it; waiters pick the new pace up.
  */
 export class RateLimiter {
   private timestamps: number[] = [];
 
   constructor(
-    private readonly minIntervalMs: number,
-    private readonly windowMs: number,
-    private readonly maxPerWindow: number,
+    private minIntervalMs: number,
+    private windowMs: number,
+    private maxPerWindow: number,
   ) {}
+
+  configure(minIntervalMs: number, windowMs: number, maxPerWindow: number): void {
+    this.minIntervalMs = minIntervalMs;
+    this.windowMs = windowMs;
+    this.maxPerWindow = maxPerWindow;
+  }
+
+  pace(): { minIntervalMs: number; windowMs: number; maxPerWindow: number } {
+    return { minIntervalMs: this.minIntervalMs, windowMs: this.windowMs, maxPerWindow: this.maxPerWindow };
+  }
 
   async acquire(): Promise<void> {
     for (;;) {
