@@ -24,7 +24,7 @@ import { effectivePrices } from './signals/bestVenue';
 import { surfaceFlags } from './signals/surfaceChecks';
 import { computeParity } from './signals/parity';
 import { feeModels, type VenueFeeModel } from './signals/fees';
-import { withDeadline } from './util';
+import { withDeadline, yieldToEventLoop } from './util';
 import type { Storage } from './storage';
 import type { Alerter } from './alerts';
 import { EpisodeTracker, flickerGapMs } from './episodes';
@@ -324,6 +324,7 @@ export class Orchestrator extends EventEmitter {
         if (s != null) this.lastCycleSpots.set(u, s);
       }
 
+      await yieldToEventLoop();
       try {
         // Persistence sampling: a full-chain cycle carries ~2.3k signals and
         // cycles run every ~15-20s — writing everything every cycle is ~9M
@@ -396,6 +397,7 @@ export class Orchestrator extends EventEmitter {
       } catch (err) {
         console.warn('[scheduler] persistence failed:', err instanceof Error ? err.message : err);
       }
+      await yieldToEventLoop();
       try {
         this.episodes.observe(allSignals, now, allParity, moreRoutes);
       } catch (err) {
@@ -408,6 +410,7 @@ export class Orchestrator extends EventEmitter {
         console.warn('[scheduler] lasting watch failed:', err instanceof Error ? err.message : err);
       }
       this.saveLasting(now);
+      await yieldToEventLoop();
 
       this.fullRows = new Map(allRows.map((r) => [r.pairKey, r]));
       const payload: CyclePayload = {
@@ -437,6 +440,7 @@ export class Orchestrator extends EventEmitter {
       };
       this.latest = payload;
       this.emit('cycle', payload);
+      await yieldToEventLoop();
 
       if (this.alerter) void this.alerter.process(allSignals, this.fullRows);
       if (this.alerter) void this.sendPriceAlerts(spots);
@@ -552,6 +556,9 @@ export class Orchestrator extends EventEmitter {
       ).then((lists) => lists.flat()),
     ]);
     oliveCaveats.push(...(oliveState?.caveats ?? []));
+    // Underlyings whose reads land together would otherwise match and price back to back in one
+    // stretch (4.8 s with 33 underlyings locally, ~5.7 s health stalls on the VPS): one per turn.
+    await yieldToEventLoop();
     // A venue the user cannot trade is shown for reference only: headline-blocking on every quote.
     for (const c of extraChains) {
       if (!this.cfg.referenceVenues.includes(c.venue)) continue;
