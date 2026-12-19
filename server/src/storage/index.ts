@@ -96,7 +96,8 @@ export interface EpisodeSummaryRow {
  */
 export interface Storage {
   recordSignals(rows: SignalRecord[]): void;
-  upsertHealth(h: VenueHealth): void;
+  /** Every venue's health in one transaction. */
+  upsertHealth(rows: VenueHealth[]): void;
   getSpreadHistory(pairKey: string, sinceTs: number): SpreadHistoryPoint[];
   countSignals(): number;
   recordEpisodes(rows: EpisodeRecord[]): void;
