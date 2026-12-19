@@ -137,7 +137,8 @@ cp /opt/options-arb/deploy/options-arb-handcheck.cron /etc/cron.d/options-arb-ha
 ```
 issue (phone) → agent PR → CI tests → your review → merge to main
    → CI publishes `deploy` branch (main + built web/dist)
-   → VPS cron pulls every minute, npm ci --omit=dev, systemctl restart
+   → VPS cron checks every ~15 s; npm ci --omit=dev only when the lockfile
+     or a package.json changed; systemctl restart
    → dashboard updated; watch with `journalctl -t options-arb`
 ```
 
@@ -147,6 +148,9 @@ One-time install on the box (after it's a git checkout of `deploy`):
 install -m 755 /opt/options-arb/deploy/options-arb-update.sh /usr/local/bin/
 cp /opt/options-arb/deploy/options-arb.cron /etc/cron.d/options-arb
 ```
+
+After a change to `deploy/options-arb-update.sh`, re-run the `install` line:
+the box runs the copy in `/usr/local/bin`, not the checkout.
 
 `bash deploy/deploy.sh root@<host>` from a workstation remains the manual
 override path (same content, immediate). The box's `server/.env` and
