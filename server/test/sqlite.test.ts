@@ -149,3 +149,24 @@ describe('SqliteStorage', () => {
     expect(pagesBefore - pagesAfter).toBeGreaterThan(100);
   });
 });
+
+describe('venue health writes', () => {
+  it('upserts every venue in one batch, and later batches overwrite', () => {
+    const path = tmpPath();
+    const s = new SqliteStorage(path);
+    s.upsertHealth([
+      { source: 'derive', lastSuccessTs: 1, lastError: null },
+      { source: 'okx', lastSuccessTs: null, lastError: 'HTTP 429' },
+    ] as never);
+    s.upsertHealth([{ source: 'okx', lastSuccessTs: 2, lastError: null }] as never);
+    s.upsertHealth([]);
+    s.close();
+    const db = new DatabaseSync(path);
+    const rows = db.prepare('SELECT source, last_success_ts, last_error FROM venue_health ORDER BY source').all();
+    db.close();
+    expect(rows).toEqual([
+      { source: 'derive', last_success_ts: 1, last_error: null },
+      { source: 'okx', last_success_ts: 2, last_error: null },
+    ]);
+  });
+});

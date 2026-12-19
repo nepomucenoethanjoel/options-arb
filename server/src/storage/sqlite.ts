@@ -21,11 +21,15 @@ export const EPISODE_BATCH_AFTER_SQL = `SELECT ${EPISODE_COLUMNS} FROM episodes 
 export class SqliteStorage implements Storage {
   private readonly db: DatabaseSync;
   private readonly insertSignal;
+  private readonly upsertHealthStmt;
 
   constructor(dbPath: string) {
     mkdirSync(dirname(dbPath), { recursive: true });
     this.db = new DatabaseSync(dbPath);
     this.db.exec('PRAGMA journal_mode = WAL;');
+    // NORMAL is crash-safe in WAL mode (a power loss can drop only the last commits, never corrupt
+    // the file) and stops every commit from waiting on an fsync — this is monitoring history.
+    this.db.exec('PRAGMA synchronous = NORMAL;');
     // Left alone, the WAL grows without bound (observed 2026-09-30: 199 MB
     // beside a 369 MB main file) — passive autocheckpoint wasn't reclaiming.
     // Force eager checkpoints and cap the file; prune() also truncates.
@@ -45,6 +49,11 @@ export class SqliteStorage implements Storage {
       this.db.exec('VACUUM;');
       console.log(`[storage] one-time VACUUM (auto_vacuum conversion) took ${((Date.now() - t0) / 1000).toFixed(1)}s`);
     }
+    this.upsertHealthStmt = this.db.prepare(
+      `INSERT INTO venue_health (source, last_success_ts, last_error)
+       VALUES (?, ?, ?)
+       ON CONFLICT(source) DO UPDATE SET last_success_ts = excluded.last_success_ts, last_error = excluded.last_error`,
+    );
     this.insertSignal = this.db.prepare(
       `INSERT OR REPLACE INTO signals
         (ts, pair_key, underlying, spread_vols, spread_bps, derive_iv, olive_iv, edge_usdc,
@@ -125,14 +134,16 @@ export class SqliteStorage implements Storage {
     }
   }
 
-  upsertHealth(h: VenueHealth): void {
-    this.db
-      .prepare(
-        `INSERT INTO venue_health (source, last_success_ts, last_error)
-         VALUES (?, ?, ?)
-         ON CONFLICT(source) DO UPDATE SET last_success_ts = excluded.last_success_ts, last_error = excluded.last_error`,
-      )
-      .run(h.source, h.lastSuccessTs, h.lastError);
+  upsertHealth(rows: VenueHealth[]): void {
+    if (rows.length === 0) return;
+    this.db.exec('BEGIN');
+    try {
+      for (const h of rows) this.upsertHealthStmt.run(h.source, h.lastSuccessTs, h.lastError);
+      this.db.exec('COMMIT');
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    }
   }
 
   getSpreadHistory(pairKey: string, sinceTs: number): SpreadHistoryPoint[] {

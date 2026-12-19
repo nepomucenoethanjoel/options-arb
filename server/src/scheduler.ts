@@ -395,7 +395,7 @@ export class Orchestrator extends EventEmitter {
           }
         }
         this.storage.recordSignals(toPersist.map(toRecord));
-        for (const h of Object.values(health.venues)) if (h) this.storage.upsertHealth(h);
+        this.storage.upsertHealth(Object.values(health.venues).filter((h): h is NonNullable<typeof h> => h != null));
       } catch (err) {
         console.warn('[scheduler] persistence failed:', err instanceof Error ? err.message : err);
       }
