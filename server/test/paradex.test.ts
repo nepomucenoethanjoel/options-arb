@@ -72,6 +72,47 @@ describe('ParadexAdapter.getChain', () => {
     expect(await a.getChain('XAU')).toEqual({ instruments: [], quotes: [] });
     expect(a.getHealth().status).toBe('ok');
   });
+
+  it('one market-list read for every underlying; an expired list keeps serving while it refreshes', async () => {
+    const fetchMock = vi.fn(async (url: string) => ({ ok: true, json: async () => (String(url).includes('/summary') ? fixture.summary : fixture.markets) }));
+    vi.stubGlobal('fetch', fetchMock);
+    const a = new ParadexAdapter('https://x');
+    const marketReads = () => fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/markets')).length;
+    const [fresh] = await Promise.all(['BTC', 'ETH', 'SOL', 'HYPE', 'ZEC'].map((u) => a.getChain(u)));
+    expect(marketReads()).toBe(1);
+
+    // A moving clock 11 min ahead: a frozen Date.now stalls the rate limiter's wait loop.
+    const realNow = Date.now.bind(Date);
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 11 * 60_000);
+    let release!: () => void;
+    const gate = new Promise<void>((res) => (release = res));
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).endsWith('/markets')) await gate;
+      return { ok: true, json: async () => (String(url).includes('/summary') ? fixture.summary : fixture.markets) };
+    });
+    // The refresh is held: chains still map from the expired list instead of waiting on it.
+    // (The fixture is a BTC capture: BTC is the chain with instruments.)
+    const [btc] = await Promise.all(['BTC', 'ETH', 'SOL'].map((u) => a.getChain(u)));
+    expect(btc!.instruments.length).toBe(fresh.instruments.length);
+    expect(btc!.instruments.length).toBeGreaterThan(0);
+    expect(marketReads()).toBe(2);
+    release();
+    spy.mockRestore();
+  });
+
+  it('the ALL summary gets a deadline sized for its ~9.7 MB body', async () => {
+    const signals: AbortSignal[] = [];
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/summary') && init?.signal) signals.push(init.signal);
+      return { ok: true, json: async () => (String(url).includes('/summary') ? fixture.summary : fixture.markets) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    await new ParadexAdapter('https://x').getChain('BTC');
+    expect(signals).toHaveLength(1);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toContain(25_000);
+    timeout.mockRestore();
+  });
 });
 
 describe('Paradex fee model', () => {
