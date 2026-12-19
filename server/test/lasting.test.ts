@@ -1,6 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { MatchRow, Signal } from '@options-arb/shared';
-import { formatIncident, groupIncidents, incidentKind, LastingWatch } from '../src/lastingWatch';
+import { formatIncident, groupIncidents, incidentKind, LastingWatch, loadLastingState, saveLastingState } from '../src/lastingWatch';
 import { indexDrifted } from '../src/signals/engine';
 
 function sig(overrides: Partial<Signal> = {}): Signal {
@@ -84,6 +87,91 @@ describe('LastingWatch', () => {
     let due: ReturnType<LastingWatch['observe']> = [];
     for (let t = 0; t <= 5 * MIN; t += 30_000) due = w.observe([sig({ alternatives: [alt] })], t);
     expect(due.map((r) => `${r.buyVenue}->${r.sellVenue}`).sort()).toEqual(['deribit->gate', 'okx->gate']);
+  });
+});
+
+/** Runs the signal from `from` to `to` every 30 s; returns every run that came due, in order. */
+function hold(w: LastingWatch, from: number, to: number, s = sig()): string[] {
+  const out: string[] = [];
+  for (let t = from; t <= to; t += 30_000) {
+    const due = w.observe([s], t);
+    out.push(...due.map((r) => `${r.startTs}:${r.recurrence}`));
+    w.markAlerted(due.map((r) => r.key), t);
+  }
+  return out;
+}
+
+describe('LastingWatch recurring routes', () => {
+  // BTC Jan-8 34000P OKX → Hypercall, 2026-12-16: one maker requoting, 7 notices in ~2 h, runs 104 s – 19 min apart.
+  it('a route that comes back within realertMs is listed again, counted, and not re-alerted', () => {
+    const w = new LastingWatch({ ...cfg, realertMs: 60 * MIN });
+    expect(hold(w, 0, 6 * MIN)).toEqual(['0:1']);
+    w.observe([], 6 * MIN + 105_000); // 105 s gap: past joinMs, the run ends
+    const second = 6 * MIN + 105_000 + 30_000;
+    expect(hold(w, second, second + 6 * MIN)).toEqual([]); // qualified, but inside the window
+    const snap = w.snapshot(second + 6 * MIN);
+    expect(snap.open[0]).toMatchObject({ startTs: second, recurrence: 2, alerted: true });
+    expect(snap.ended[0]).toMatchObject({ startTs: 0, recurrence: 1 });
+  });
+
+  it('alerts again once realertMs has passed since the last notice, numbered by recurrence', () => {
+    const w = new LastingWatch({ ...cfg, realertMs: 60 * MIN });
+    hold(w, 0, 6 * MIN);
+    w.observe([], 10 * MIN);
+    hold(w, 20 * MIN, 26 * MIN); // second run, suppressed
+    w.observe([], 30 * MIN);
+    expect(hold(w, 61 * MIN, 67 * MIN)).toEqual([`${61 * MIN}:3`]); // 61 min after the first notice
+    const g = groupIncidents([w.snapshot(67 * MIN).open[0]!]);
+    expect(formatIncident(g[0]!, 67 * MIN)).toContain('↻ run 3 in 24 h');
+  });
+
+  it('counts only the last 24 h', () => {
+    const w = new LastingWatch({ ...cfg, realertMs: 60 * MIN });
+    hold(w, 0, 6 * MIN);
+    w.observe([], 10 * MIN);
+    const dayLater = 25 * 60 * MIN;
+    expect(hold(w, dayLater, dayLater + 6 * MIN)).toEqual([`${dayLater}:1`]);
+  });
+});
+
+describe('LastingWatch state file', () => {
+  it("a restart keeps the day's runs and the re-alert window", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'options-arb-lasting-'));
+    const file = join(dir, 'lasting.json');
+    try {
+      const a = new LastingWatch({ ...cfg, realertMs: 60 * MIN });
+      hold(a, 0, 6 * MIN);
+      expect(a.dirty).toBe(true);
+      saveLastingState(file, a.toJSON(6 * MIN));
+      expect(a.dirty).toBe(false);
+      a.observe([sig()], 6 * MIN + 30_000);
+      expect(a.dirty).toBe(true); // an open qualified run moved on: worth saving
+
+      const b = new LastingWatch({ ...cfg, realertMs: 60 * MIN });
+      b.restore(loadLastingState(file)!);
+      expect(b.snapshot(6 * MIN).open).toHaveLength(1);
+      // Back after a 3-minute restart: the old run ends, the new one counts as the 2nd and stays quiet.
+      expect(hold(b, 9 * MIN, 15 * MIN)).toEqual([]);
+      const snap = b.snapshot(15 * MIN);
+      expect(snap.ended[0]).toMatchObject({ startTs: 0, recurrence: 1 });
+      expect(snap.open[0]).toMatchObject({ startTs: 9 * MIN, recurrence: 2 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a missing or corrupt file starts empty', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'options-arb-lasting-'));
+    try {
+      expect(loadLastingState(join(dir, 'nope.json'))).toBeNull();
+      const bad = join(dir, 'bad.json');
+      writeFileSync(bad, '{"v":1,"runs":');
+      expect(loadLastingState(bad)).toBeNull();
+      writeFileSync(bad, JSON.stringify({ v: 2 }));
+      expect(loadLastingState(bad)).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

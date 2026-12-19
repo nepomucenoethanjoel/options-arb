@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { join } from 'node:path';
 import type { Venue } from '@options-arb/shared';
 import { CALLPUT_EXECUTION_FEE_ETH } from './signals/fees';
 import { parsePriceAlerts, type PriceAlertRule } from './priceAlerts';
@@ -216,6 +217,10 @@ export interface AppConfig {
   lastingAlertMinMs: number;
   /** Minimum peak honest total, USDC. */
   lastingAlertMinUsdc: number;
+  /** A route alerted this recently is not alerted again by a new run. */
+  lastingRealertMs: number;
+  /** Where the lane's runs and per-route history are saved (DATA_DIR/lasting.json); null = memory only. */
+  lastingStateFile: string | null;
 }
 
 /**
@@ -391,5 +396,7 @@ export function loadConfig(): AppConfig {
     lastingAlertsEnabled: bool('LASTING_ALERTS', true),
     lastingAlertMinMs: num('LASTING_ALERT_MIN_MINUTES', 5) * 60_000,
     lastingAlertMinUsdc: num('LASTING_ALERT_MIN_USDC', 25),
+    lastingRealertMs: num('LASTING_REALERT_MINUTES', 60) * 60_000,
+    lastingStateFile: join(str('DATA_DIR', './data'), 'lasting.json'),
   };
 }

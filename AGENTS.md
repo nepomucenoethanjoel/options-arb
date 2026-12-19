@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 508 tests (incl. a golden
+1. **The verification stack is load-bearing.** 513 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -105,7 +105,9 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
 - `server/src/listingWatch.ts` — listing & vol-gap watcher (row 104): venue listing endpoints → `🆕 LISTINGS`; a tracked expiry newly shared by two venues → `📅 EXPIRY`; a sustained whole-expiry bid-over-ask cross in vol terms, counting only strikes positive after both venues' fees, each contract listed → `📐 VOL GAP` and the dashboard's Vol gaps tab; snapshot in `DATA_DIR`, `/api/listing-watch`. Informational.
 - `server/src/lastingWatch.ts` — lasting-gap lane (row 110): headline-tier venue pairs joined across flicker, one `⏳ LASTING GAP`
   notice per run once it has lasted `LASTING_ALERT_MIN_MINUTES` at `LASTING_ALERT_MIN_USDC`, labelled by cause (`index_drift` →
-  Olive → `single_maker` → `price_distortion` → book gap); `/api/lasting`, the Lasting tab. `index_drift` (engine, informational):
+  Olive → `single_maker` → `price_distortion` → book gap); `/api/lasting`, the Lasting tab. A route alerted within
+  `LASTING_REALERT_MINUTES` (60) is not posted again by a new run, only listed and counted (`recurrence`, runs in 24 h);
+  runs and that history are saved to `DATA_DIR/lasting.json` (at most once a minute, and on shutdown). `index_drift` (engine, informational):
   a leg's venue index >0.5% off the median of 3+ venues — Coincall left out, its index is the expiry's forward.
   Both this lane and the episode tracker also read each contract's `moreRoutes` (row 111): every other route netting > 0
   beyond the payload's alternatives, server-only — the scheduler strips it before the payload and the database.

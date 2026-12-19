@@ -192,10 +192,12 @@ export interface LastingRunView {
   honestUsdc: number;
   netPerContractUsdc: number | null;
   size: number | null;
+  /** Qualifying runs on this route in the last 24 h, this one included. */
+  recurrence?: number;
 }
 
 export interface LastingResponse {
-  thresholds: { minMs: number; minUsdc: number; joinMs: number };
+  thresholds: { minMs: number; minUsdc: number; joinMs: number; realertMs?: number };
   open: LastingRunView[];
   ended: Array<LastingRunView & { endedTs: number }>;
 }
