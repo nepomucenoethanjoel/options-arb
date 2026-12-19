@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MatchRow, OptionInstrument, OptionQuote, Signal } from '@options-arb/shared';
 import type { AmmQuoteResult } from '../src/adapters/olive';
 import { matchChain, type MatchConfig } from '../src/matching/engine';
-import { computeSignals, type SignalConfig } from '../src/signals/engine';
+import { computeSignals, computeSignalsYielding, type SignalConfig } from '../src/signals/engine';
 
 /**
  * Regression guard recorded from a live Olive × Derive cycle
@@ -86,6 +86,16 @@ describe('golden Olive × Derive cycle', () => {
       expect(signals.map(toLegacySignal)).toEqual(c.signals);
     });
   }
+
+  it('pricing in slices with yields gives the same signals in the same order', async () => {
+    for (const c of golden.cases) {
+      const { rows, signals } = replay(c);
+      let yields = 0;
+      const sliced = await computeSignalsYielding(rows, c.signalConfig, c.now, c.spots, async () => void yields++, 3);
+      expect(sliced).toEqual(signals);
+      expect(yields).toBe(Math.ceil(rows.length / 3) - 1);
+    }
+  });
 
   it('best Olive clip: never worse than the full clip, within the cap, only on fill-priced rows', () => {
     let searched = 0;

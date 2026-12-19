@@ -19,7 +19,7 @@ import type { AppConfig } from './config';
 import type { DeriveAdapter } from './adapters/derive';
 import type { AmmQuoteResult, OliveAdapter } from './adapters/olive';
 import { matchChain } from './matching/engine';
-import { computeSignals, isPersistWorthy } from './signals/engine';
+import { computeSignals, computeSignalsYielding, isPersistWorthy } from './signals/engine';
 import { effectivePrices } from './signals/bestVenue';
 import { surfaceFlags } from './signals/surfaceChecks';
 import { computeParity } from './signals/parity';
@@ -667,7 +667,8 @@ export class Orchestrator extends EventEmitter {
           })(),
         };
     const spots = { [underlying]: spot };
-    let computed = computeSignals(matched, signalCfg, now, spots);
+    await yieldToEventLoop();
+    let computed = await computeSignalsYielding(matched, signalCfg, now, spots, yieldToEventLoop);
 
     // Size top-up: venues whose chain read carries no sizes re-read only the
     // legs of pairs that net positive per contract, then those rows re-price.
