@@ -445,7 +445,8 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
 
   // Serve the built dashboard when present (npm run build -w web).
   const here = dirnameOf(import.meta.url);
-  const webDist = resolve(here, '../../../web/dist');
+  // src/api/server.ts in development, dist/index.mjs when bundled.
+  const webDist = [resolve(here, '../../../web/dist'), resolve(here, '../../web/dist')].find((p) => existsSync(p)) ?? '';
   if (existsSync(webDist)) {
     // Vite content-hashes everything under assets/, so a browser may keep those for good; index.html
     // (which names the current hashes) is revalidated on every load.
