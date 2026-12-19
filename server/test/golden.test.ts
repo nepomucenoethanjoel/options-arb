@@ -4,6 +4,8 @@ import type { MatchRow, OptionInstrument, OptionQuote, Signal } from '@options-a
 import type { AmmQuoteResult } from '../src/adapters/olive';
 import { matchChain, type MatchConfig } from '../src/matching/engine';
 import { computeSignals, computeSignalsYielding, type SignalConfig } from '../src/signals/engine';
+import { feeModels } from '../src/signals/fees';
+import { toLiteRows, toLiteRowsYielding } from '../src/scheduler';
 
 /**
  * Regression guard recorded from a live Olive × Derive cycle
@@ -94,6 +96,17 @@ describe('golden Olive × Derive cycle', () => {
       const sliced = await computeSignalsYielding(rows, c.signalConfig, c.now, c.spots, async () => void yields++, 3);
       expect(sliced).toEqual(signals);
       expect(yields).toBe(Math.ceil(rows.length / 3) - 1);
+    }
+  });
+
+  it('payload rows built in slices with yields equal the one-pass projection', async () => {
+    for (const c of golden.cases) {
+      const { rows } = replay(c);
+      const pricing = { fees: feeModels(c.signalConfig), spots: c.spots, now: c.now, staleQuoteMs: 60_000 };
+      let yields = 0;
+      const sliced = await toLiteRowsYielding(rows, pricing, async () => void yields++, 4);
+      expect(sliced).toEqual(toLiteRows(rows, pricing));
+      expect(yields).toBe(Math.ceil(rows.length / 4) - 1);
     }
   });
 
