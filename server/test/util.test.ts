@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
-import { fetchWithTimeout, withDeadline } from '../src/util';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BackoffLimiter, fetchWithTimeout, withDeadline } from '../src/util';
 
 describe('withDeadline', () => {
   it('passes a prompt answer through and rejects a slow one at the deadline', async () => {
@@ -42,5 +42,35 @@ describe('fetchWithTimeout', () => {
   it('passes normal responses through', async () => {
     const url = await listen((_req, res) => res.end('ok'));
     expect(await (await fetchWithTimeout(url)).text()).toBe('ok');
+  });
+});
+
+describe('BackoffLimiter (row 115)', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const fast = { minIntervalMs: 200, windowMs: 2_000, maxPerWindow: 10 };
+  const safe = { minIntervalMs: 250, windowMs: 2_000, maxPerWindow: 5 };
+
+  it('runs fast, drops to the safe pace on a 429, waits out Retry-After, and speeds up after the hold', async () => {
+    const l = new BackoffLimiter(fast, safe, 60_000);
+    expect(l.pace()).toEqual(fast);
+    l.throttled(120);
+    expect(l.pace()).toEqual(safe);
+    expect(l.isThrottled()).toBe(true);
+    const t0 = Date.now();
+    await l.acquire();
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(100);
+    const realNow = Date.now.bind(Date);
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 60_001);
+    await l.acquire();
+    expect(l.pace()).toEqual(fast);
+    expect(l.isThrottled()).toBe(false);
+  });
+
+  it('ignores a missing or absurd Retry-After', () => {
+    const l = new BackoffLimiter(fast, safe, 1_000);
+    l.throttled(Number.NaN);
+    l.throttled(-5);
+    expect(l.isThrottled()).toBe(true);
+    expect(l.pace()).toEqual(safe);
   });
 });

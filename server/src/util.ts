@@ -48,6 +48,52 @@ export class RateLimiter {
   }
 }
 
+export interface Pace {
+  minIntervalMs: number;
+  windowMs: number;
+  maxPerWindow: number;
+}
+
+/**
+ * Paces at `fast` until the venue answers 429, then at `safe` for `holdMs` (and waits out the
+ * venue's Retry-After before the next request). For venues with no published public limit.
+ */
+export class BackoffLimiter extends RateLimiter {
+  private holdUntil = 0;
+  private pausedUntil = 0;
+
+  constructor(
+    private readonly fast: Pace,
+    private readonly safe: Pace,
+    private readonly holdMs: number,
+  ) {
+    super(fast.minIntervalMs, fast.windowMs, fast.maxPerWindow);
+  }
+
+  override async acquire(): Promise<void> {
+    const now = Date.now();
+    if (this.holdUntil !== 0 && now >= this.holdUntil) {
+      this.holdUntil = 0;
+      this.configure(this.fast.minIntervalMs, this.fast.windowMs, this.fast.maxPerWindow);
+    }
+    if (now < this.pausedUntil) await sleep(this.pausedUntil - now);
+    return super.acquire();
+  }
+
+  /** The venue said 429: slow down for `holdMs`, and send nothing until `retryAfterMs` passes. */
+  throttled(retryAfterMs = 0): void {
+    const now = Date.now();
+    const wait = Number.isFinite(retryAfterMs) && retryAfterMs > 0 ? Math.min(retryAfterMs, 60_000) : 0;
+    this.pausedUntil = Math.max(this.pausedUntil, now + wait);
+    this.holdUntil = now + Math.max(this.holdMs, wait);
+    this.configure(this.safe.minIntervalMs, this.safe.windowMs, this.safe.maxPerWindow);
+  }
+
+  isThrottled(): boolean {
+    return this.holdUntil !== 0 && Date.now() < this.holdUntil;
+  }
+}
+
 /** Health state tracker shared by adapters. */
 export class HealthTracker {
   private lastSuccessTs: number | null = null;

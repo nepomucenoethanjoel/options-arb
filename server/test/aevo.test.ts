@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AevoAdapter, mapAevoChain, parseAevoName } from '../src/adapters/aevo';
+import { AEVO_FAST_PACE, AEVO_SAFE_PACE, AevoAdapter, mapAevoChain, parseAevoName } from '../src/adapters/aevo';
 import { feeModels } from '../src/signals/fees';
 
 /** Trimmed real Aevo BTC responses captured 2026-11-22 (markets, options-chain 27NOV26, index) — row 91. */
@@ -83,5 +83,17 @@ describe('AevoAdapter', () => {
     expect(urls.filter((u) => u.includes('/markets'))).toHaveLength(1); // cached
     expect(await a.getChain('ZEC')).toEqual({ instruments: [], quotes: [] });
     expect(a.getHealth().status).toBe('ok');
+  });
+});
+
+describe('Aevo 429 back-off (row 115)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('X-RETRY-AFTER (ns) on a 429 drops the adapter to the safe pace', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 429, headers: new Headers({ 'x-retry-after': '1000000' }), json: async () => ({ error: 'RATE_LIMIT_EXCEEDED' }) })));
+    const a = new AevoAdapter('https://x');
+    expect(a.limiter.pace()).toEqual(AEVO_FAST_PACE);
+    await expect(a.getChain('BTC')).rejects.toThrow();
+    expect(a.limiter.pace()).toEqual(AEVO_SAFE_PACE);
   });
 });
