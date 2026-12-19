@@ -51,6 +51,9 @@ export const PARADEX_BASES: Record<string, ParadexBase> = {
 const MARKETS_CACHE_TTL_MS = 10 * 60_000;
 /** The ALL summary is one budgeted read; underlyings in the same cycle share it. */
 const SUMMARY_TTL_MS = 5_000;
+// The ALL summary is ~9.7 MB (16.8k markets; ~1.4 s from the VPS, 2026-12-19): the default 8 s deadline
+// also ran while our own event loop was busy, timing out bodies that had arrived (~22 failed chains a minute).
+const SUMMARY_FETCH_TIMEOUT_MS = 25_000;
 // A fractional strike is written with an underscore (BB-USD-17DEC26-11_5-C, NEAR-…-1_6-P); the strike
 // itself is read from strike_price (row 112).
 const NAME_RE = /^([A-Z0-9]+)-USD-(\d{1,2})([A-Z]{3})(\d{2})-([\d._]+)-([CP])$/;
@@ -150,6 +153,7 @@ export class ParadexAdapter implements OptionsVenueAdapter {
   // Far under the documented 1500 req / min per IP.
   private readonly limiter = new RateLimiter(200, 10_000, 10);
   private markets: { ts: number; list: RawMarket[] } | null = null;
+  private marketsRead: Promise<RawMarket[]> | null = null;
   private summary: { ts: number; read: Promise<RawSummary[]> } | null = null;
 
   constructor(private readonly baseUrl: string = PARADEX_BASE_URL) {}
@@ -158,23 +162,39 @@ export class ParadexAdapter implements OptionsVenueAdapter {
     return this.health.snapshot();
   }
 
-  private async get<T>(path: string): Promise<T> {
+  private async get<T>(path: string, timeoutMs?: number): Promise<T> {
     await this.limiter.acquire();
-    const res = await fetchWithTimeout(`${this.baseUrl}${path}`, { headers: { Accept: 'application/json' } });
+    const res = await fetchWithTimeout(`${this.baseUrl}${path}`, { headers: { Accept: 'application/json' } }, timeoutMs);
     if (!res.ok) throw new Error(`Paradex ${path}: HTTP ${res.status}`);
     return (await res.json()) as T;
   }
 
+  /**
+   * One shared read: every underlying asked at once when the cache expired (~22 reads queued behind
+   * the 10-per-10 s limiter, past the chain deadline). An expired list keeps serving while it refreshes.
+   */
   private async marketList(): Promise<RawMarket[]> {
     if (this.markets && Date.now() - this.markets.ts < MARKETS_CACHE_TTL_MS) return this.markets.list;
-    const { results } = await this.get<{ results?: RawMarket[] }>('/markets');
-    this.markets = { ts: Date.now(), list: results ?? [] };
-    return this.markets.list;
+    if (!this.marketsRead) {
+      this.marketsRead = this.get<{ results?: RawMarket[] }>('/markets')
+        .then(({ results }) => {
+          this.markets = { ts: Date.now(), list: results ?? [] };
+          return this.markets.list;
+        })
+        .finally(() => {
+          this.marketsRead = null;
+        });
+    }
+    if (this.markets) {
+      this.marketsRead.catch(() => undefined);
+      return this.markets.list;
+    }
+    return this.marketsRead;
   }
 
   private summaryAll(): Promise<RawSummary[]> {
     if (this.summary && Date.now() - this.summary.ts < SUMMARY_TTL_MS) return this.summary.read;
-    const read = this.get<{ results?: RawSummary[] }>('/markets/summary?market=ALL').then((r) => r.results ?? []);
+    const read = this.get<{ results?: RawSummary[] }>('/markets/summary?market=ALL', SUMMARY_FETCH_TIMEOUT_MS).then((r) => r.results ?? []);
     this.summary = { ts: Date.now(), read };
     read.catch(() => (this.summary = null));
     return read;

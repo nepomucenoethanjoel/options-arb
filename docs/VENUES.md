@@ -216,7 +216,7 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 
 ## Paradex
 
-- **Read:** public REST markets + `/markets/summary?market=ALL` (rows 65–68, 96).
+- **Read:** public REST markets + `/markets/summary?market=ALL` (rows 65–68, 96). The ALL summary is ~9.7 MB (16.8k markets, 918 KB gzipped): one read per cycle shared by every underlying, 25 s deadline; one shared `/markets` read, served stale while it refreshes (row 116).
 - **TradFi (rows 96, 105, 112):** equities META NVDA SPCX MU MSTR TSLA LLY AAPL AMZN MSFT AMD SNDK
   NET NKE BB, ANT, US500 and US100 expire **21:00 UTC** on New York's calendar: a holiday week
   expires the day before (2026-12-24 at 18:00, the early close; 2026-12-31), 20:00 UTC under US
