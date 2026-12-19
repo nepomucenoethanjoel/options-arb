@@ -234,12 +234,14 @@ function parseCycle(raw: string): OverviewResponse | null {
  * rows/signals per cycle (~0.4 MB vs 2.1 MB full) plus the global KPI digest.
  * Switching the underlying re-subscribes over the same socket and refreshes
  * via REST immediately so the table swaps without waiting for the next cycle.
- * REST polling is the fallback while the WS is down.
+ * REST polling is the fallback only while the WS is down — polling alongside a live socket
+ * re-downloaded the whole underlying (~3 MB for BTC) every 10 s per tab.
  */
 export function useLiveOverview(underlying: string): { data: OverviewResponse | null; connected: boolean } {
   const [data, setData] = useState<OverviewResponse | null>(null);
   const [connected, setConnected] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
+  const connectedRef = useRef(false);
   const underlyingRef = useRef(underlying);
   underlyingRef.current = underlying;
 
@@ -255,6 +257,7 @@ export function useLiveOverview(underlying: string): { data: OverviewResponse | 
       ws = new WebSocket(`${proto}://${location.host}/ws`);
       wsRef.current = ws;
       ws.onopen = () => {
+        connectedRef.current = true;
         setConnected(true);
         ws?.send(JSON.stringify({ type: 'subscribe', underlying: underlyingRef.current }));
       };
@@ -266,6 +269,7 @@ export function useLiveOverview(underlying: string): { data: OverviewResponse | 
         if (parsed) setData((prev) => (parsed.underlying == null && prev ? { ...parsed, rows: prev.rows, signals: prev.signals, underlying: prev.underlying } : parsed));
       };
       ws.onclose = () => {
+        connectedRef.current = false;
         setConnected(false);
         if (!closed) retry = setTimeout(connect, 3000);
       };
@@ -293,7 +297,8 @@ export function useLiveOverview(underlying: string): { data: OverviewResponse | 
   // Immediate REST refresh for the new filter + polling fallback while disconnected.
   useEffect(() => {
     let live = true;
-    const tick = async () => {
+    const tick = async (onlyIfDown: boolean) => {
+      if (onlyIfDown && connectedRef.current) return;
       try {
         const d = await getJson<OverviewResponse>(`/api/overview?underlying=${encodeURIComponent(underlying)}`);
         if (live) setData(d);
@@ -301,8 +306,8 @@ export function useLiveOverview(underlying: string): { data: OverviewResponse | 
         // server not up yet
       }
     };
-    void tick();
-    const poll = setInterval(tick, 10_000);
+    void tick(false);
+    const poll = setInterval(() => void tick(true), 10_000);
     return () => {
       live = false;
       clearInterval(poll);

@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { gunzipSync } from 'node:zlib';
 import type { AddressInfo } from 'node:net';
 import WebSocket from 'ws';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -370,5 +371,39 @@ describe('/api/health', () => {
     await app.close();
     expect(res.statusCode).toBe(200);
     expect(res.json()).not.toHaveProperty('signalsStored');
+  });
+});
+
+describe('compression', () => {
+  // A BTC overview is ~3 MB of JSON; the dashboard used to fetch it uncompressed.
+  it('gzips a large /api/overview for a client that accepts it, and leaves it plain otherwise', async () => {
+    const orch = stubOrchestrator();
+    const latest = (orch as unknown as { latest: { rows: Array<Record<string, unknown>> } }).latest;
+    const base = latest.rows[0]!;
+    for (let i = 0; i < 40; i++) latest.rows.push({ ...base, pairKey: `SOL-20261030-${200 + i}-C`, strike: 200 + i });
+    const app = await buildServer({ cfg, orchestrator: orch, storage });
+    try {
+      const gz = await app.inject({ url: '/api/overview?underlying=SOL', headers: { 'accept-encoding': 'gzip' } });
+      expect(gz.headers['content-encoding']).toBe('gzip');
+      const body = JSON.parse(gunzipSync(gz.rawPayload).toString('utf8'));
+      expect(body.rows.length).toBe(41);
+      const plain = await app.inject({ url: '/api/overview?underlying=SOL' });
+      expect(plain.headers['content-encoding']).toBeUndefined();
+      expect(plain.json().rows.length).toBe(41);
+      expect(gz.rawPayload.length).toBeLessThan(plain.rawPayload.length / 3);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('negotiates permessage-deflate on /ws', async () => {
+    const app = await buildServer({ cfg, orchestrator: stubOrchestrator(), storage });
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    servers.push({ close: () => app.close() });
+    const { port } = app.server!.address() as AddressInfo;
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    await new Promise((resolve) => ws.once('open', resolve));
+    expect(ws.extensions).toContain('permessage-deflate');
+    ws.close();
   });
 });
