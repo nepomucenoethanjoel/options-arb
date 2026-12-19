@@ -25,6 +25,7 @@ import { surfaceFlags } from './signals/surfaceChecks';
 import { computeParity } from './signals/parity';
 import { feeModels, type VenueFeeModel } from './signals/fees';
 import { withDeadline, yieldToEventLoop } from './util';
+import { LatestChains } from './latestChains';
 import type { Storage } from './storage';
 import type { Alerter } from './alerts';
 import { EpisodeTracker, flickerGapMs } from './episodes';
@@ -150,6 +151,7 @@ export class Orchestrator extends EventEmitter {
   /** Full-detail rows (quotes, greeks) keyed by pair — served via /api/pair. */
   fullRows = new Map<string, MatchRow>();
   private busy = false;
+  private readonly venueChains = new LatestChains<Awaited<ReturnType<NonNullable<OptionsVenueAdapter['getChain']>>> | undefined>();
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private pruneTimer: NodeJS.Timeout | null = null;
@@ -538,8 +540,18 @@ export class Orchestrator extends EventEmitter {
       // A failing or slow extra venue only empties its own chain for this cycle.
       Promise.all(
         this.extraVenues.map(async (v) => {
-          const read = v.getChain?.(underlying);
-          const chain = await (read ? withDeadline(read, this.cfg.venueChainTimeoutMs ?? 12_000, `${v.venue} chain ${underlying}`) : Promise.resolve(undefined)).catch((err) => {
+          const getChain = v.getChain?.bind(v);
+          // A venue slower than Derive's read uses its chain from the last cycle (≤ 2 polls old);
+          // the read in flight lands for the next one (latestChains.ts).
+          const chain = await (getChain
+            ? this.venueChains.read(
+                `${v.venue}|${underlying}`,
+                () => withDeadline(getChain(underlying), this.cfg.venueChainTimeoutMs ?? 12_000, `${v.venue} chain ${underlying}`),
+                deriveRead,
+                this.cfg.pollIntervalMs * 2,
+              )
+            : Promise.resolve(undefined)
+          ).catch((err) => {
             console.warn(`[scheduler] ${v.venue} chain ${underlying} failed:`, err instanceof Error ? err.message : err);
             return null;
           });
