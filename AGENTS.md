@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 542 tests (incl. a golden
+1. **The verification stack is load-bearing.** 543 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -92,7 +92,7 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
   With the owner's Hypercall account loaded (`web/src/hypercallAccount.ts`: public `/portfolio?wallet=`, read
   in the browser, address only in localStorage — row 109) a Hypercall short is stacked on the whole book
   (`shared/src/math/hypercallAccount.ts`), `AccountPanel` shows the account's liquidation per underlying, and the profit table's
-  Fits column (`ProfitTable.tsx` `fitsByPair`) shows how much of each profitable Hypercall-sell row the account can still carry. Book flags read only the side each leg trades; `wide_book` and `price_distortion`
+  Fits column (`ProfitTable.tsx` `fitsByPair`) shows how much of each profitable Hypercall-sell row the account can still carry; its Capital $ column is `Signal.capitalUsdc` × the row's size, next to APY. Book flags read only the side each leg trades; `wide_book` and `price_distortion`
   are informational.
 - Adding a venue: adapter with `getChain` + fixture test from a captured live
   response, a `VENUE_SPECS` entry, a fee model, a raw fetcher in
@@ -108,7 +108,7 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
 - `server/src/listingWatch.ts` — listing & vol-gap watcher (row 104): venue listing endpoints → `🆕 LISTINGS`; a tracked expiry newly shared by two venues → `📅 EXPIRY`; a sustained whole-expiry bid-over-ask cross in vol terms, counting only strikes positive after both venues' fees, each contract listed → `📐 VOL GAP` and the dashboard's Vol gaps tab; snapshot in `DATA_DIR`, `/api/listing-watch`. Informational.
 - `server/src/lastingWatch.ts` — lasting-gap lane (row 110): headline-tier venue pairs joined across flicker, one `⏳ LASTING GAP`
   notice per run once it has lasted `LASTING_ALERT_MIN_MINUTES` at `LASTING_ALERT_MIN_USDC`, labelled by cause (`index_drift` →
-  Olive → `single_maker` → `price_distortion` → book gap); `/api/lasting`, the Lasting tab. A route alerted within
+  Olive → `single_maker` → `price_distortion` → book gap); `/api/lasting`, the Lasting tab. Each run line shows the capital its clip ties up and the APY on it (`capitalNote`, also on opportunity alerts; `Signal.capitalUsdc`, the drag's base). A route alerted within
   `LASTING_REALERT_MINUTES` (60) is not posted again by a new run, only listed and counted (`recurrence`, runs in 24 h);
   runs and that history are saved to `DATA_DIR/lasting.json` (at most once a minute, and on shutdown). `index_drift` (engine, informational):
   a leg's venue index >0.5% off the median of 3+ venues — Coincall left out, its index is the expiry's forward.

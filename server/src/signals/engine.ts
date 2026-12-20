@@ -226,6 +226,8 @@ function toAlternative(s: Signal): PairAlternative {
     maxExecutableSize: s.maxExecutableSize,
     totalNetUsdc: s.totalNetUsdc,
     honestTotalNetUsdc: honestTotalNetUsdc(s),
+    capitalUsdc: s.capitalUsdc ?? null,
+    roiApyPct: s.roiApyPct,
     flags: s.flags,
   };
 }
@@ -564,6 +566,7 @@ function evaluatePair(
     netAfterCapitalUsdc: round(netAfterCapitalUsdc, 4),
     costsUsdc: round(costsUsdc, 4) ?? 0,
     capitalCostUsdc: round(capitalCostUsdc, 4) ?? 0,
+    capitalUsdc: round(capitalUsdc, 2),
     maxExecutableSize: maxExecutableSize != null ? round(maxExecutableSize, 4) : null,
     totalNetUsdc: round(totalNetUsdc, 2),
     expectedEntryUsdc: round(expectedEntryUsdc, 4),

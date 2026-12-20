@@ -31,7 +31,7 @@ interface GoldenCase {
 }
 
 /** Fields added after the recording (additive): compared by their own test below, not against the golden file. */
-const POST_RECORDING_FIELDS = ['bestClipSize', 'bestClipExpectedTotalUsdc', 'maxProfitableSize'] as const;
+const POST_RECORDING_FIELDS = ['bestClipSize', 'bestClipExpectedTotalUsdc', 'maxProfitableSize', 'capitalUsdc'] as const;
 
 /** Project a venue-keyed row onto the recorded two-leg shape. */
 function toLegacyRow(r: MatchRow): Record<string, unknown> {

@@ -12,6 +12,10 @@ import { directionLabel } from '../venues';
 import { daysTo, expiryLabel, fmtSize } from '../format';
 import { pricedUnderlying, useHypercallAccount, type AccountState } from '../hypercallAccount';
 
+/** Capital the row ties up at its executable size (per-contract capital × size), USDC. */
+const capitalAtSize = (s: Signal | null | undefined): number | null =>
+  s?.capitalUsdc != null && s.maxExecutableSize != null && s.maxExecutableSize > 0 ? s.capitalUsdc * s.maxExecutableSize : null;
+
 const col = createColumnHelper<MatchRowLite & { signal?: Signal }>();
 
 export type ShowPreset = 'profitable' | 'opportunities' | 'all';
@@ -183,6 +187,18 @@ export function ProfitTable({
         cell: (c) => {
           const v = c.row.original.signal?.roiApyPct;
           return <span className="mono">{v == null ? '–' : `${v > 0 ? '+' : ''}${v.toFixed(0)}%`}</span>;
+        },
+      }),
+      col.accessor((r) => capitalAtSize(r.signal) ?? -1, {
+        id: 'capital',
+        header: 'Capital $',
+        cell: (c) => {
+          const v = capitalAtSize(c.row.original.signal);
+          return (
+            <span className="mono" title="Capital the pair ties up at the row's size: the long premium plus the short leg's initial margin (capped at full collateral). APY is the net on this, annualized.">
+              {v == null ? '–' : v >= 10_000 ? `${(v / 1000).toFixed(0)}k` : v.toFixed(0)}
+            </span>
+          );
         },
       }),
       col.display({

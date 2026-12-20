@@ -11,6 +11,7 @@ import {
   type Venue,
 } from '@options-arb/shared';
 import type { AppConfig } from './config';
+import { capitalNote } from './lastingWatch';
 import { hypercallShortMargin } from './signals/hypercallMargin';
 import { fetchWithTimeout } from './util';
 
@@ -277,7 +278,7 @@ function formatSignal(s: Signal): string {
   return [
     `🎯 ${s.pairKey} — buy ${s.buyVenue} · sell ${s.sellVenue}`,
     `spread ${s.ivSpreadVols} vol pts (${s.ivSpreadBps} bps) · ${s.kind.toUpperCase()}`,
-    `net ${s.netAfterCapitalUsdc} USDC/ctr · size ${honestClipSize(s)} · APY ${s.roiApyPct}%`,
+    `net ${s.netAfterCapitalUsdc} USDC/ctr · size ${honestClipSize(s)}${capitalNote(s.capitalUsdc, honestClipSize(s), s.roiApyPct)}`,
     `total ${s.totalNetUsdc} USDC${expectedNote}`,
     s.flags.length > 0 ? `flags: ${s.flags.join(',')}` : '',
   ]
