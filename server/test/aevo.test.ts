@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AEVO_FAST_PACE, AEVO_SAFE_PACE, AevoAdapter, mapAevoChain, parseAevoName } from '../src/adapters/aevo';
+import { AEVO_FAST_PACE, AEVO_NEAR_MS, AEVO_SAFE_PACE, AevoAdapter, aevoExpiriesToRead, mapAevoChain, parseAevoName } from '../src/adapters/aevo';
 import { feeModels } from '../src/signals/fees';
 
 /** Trimmed real Aevo BTC responses captured 2026-11-22 (markets, options-chain 27NOV26, index) — row 91. */
@@ -108,6 +108,40 @@ describe('AevoAdapter', () => {
     // Serial: 6 reads × (300 ms + the 200 ms pace) ≈ 3 s. Concurrent: the markets read, then the rest overlapping (~1.4 s).
     expect(Date.now() - started).toBeLessThan(2_200);
     expect(peak).toBeGreaterThan(1);
+  });
+});
+
+describe('Aevo far-expiry reads (row 119)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const DAY = 86_400_000;
+  const now = Date.parse('2026-12-20T21:00:00Z');
+  const ns = (days: number) => String(BigInt(now + days * DAY) * 1_000_000n);
+  // BTC on 2026-12-20: five within a week, seven far.
+  const expiries = [0.4, 1.4, 2.4, 3.4, 4.4, 11.4, 18.4, 39.4, 67.4, 95.4, 186.4, 277.4].map(ns);
+  const near = expiries.slice(0, 5);
+  const far = expiries.slice(5);
+
+  it('first read: everything; then near every cycle and the stalest half of the far ones', () => {
+    expect(aevoExpiriesToRead(expiries, () => undefined, now)).toEqual(expiries);
+    const last = new Map(expiries.map((e, k) => [e, now - 1_000 - k])); // later expiries read slightly earlier
+    const read = aevoExpiriesToRead(expiries, (e) => last.get(e), now);
+    expect(read).toEqual([...near, ...far.slice(3)]); // 4 of 7 far: the stalest, in expiry order
+  });
+
+  it('alternating halves: every far expiry is re-read every other cycle', () => {
+    const last = new Map<string, number>();
+    const readCount = new Map<string, number>();
+    for (let cycle = 0; cycle < 5; cycle++) {
+      const t = now + cycle * 15_000;
+      for (const e of aevoExpiriesToRead(expiries, (x) => last.get(x), t)) {
+        last.set(e, t);
+        readCount.set(e, (readCount.get(e) ?? 0) + 1);
+      }
+      for (const e of far) expect(t - last.get(e)!).toBeLessThanOrEqual(15_000);
+    }
+    for (const e of near) expect(readCount.get(e)).toBe(5);
+    for (const e of far) expect(readCount.get(e)).toBeGreaterThanOrEqual(2);
+    expect(AEVO_NEAR_MS).toBe(7 * DAY);
   });
 });
 

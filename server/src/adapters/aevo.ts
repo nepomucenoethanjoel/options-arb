@@ -97,12 +97,31 @@ export function mapAevoChain(chain: AevoChain, underlying: string, index: number
 export const AEVO_FAST_PACE = { minIntervalMs: 200, windowMs: 2_000, maxPerWindow: 10 } as const;
 export const AEVO_SAFE_PACE = { minIntervalMs: 250, windowMs: 2_000, maxPerWindow: 5 } as const;
 
+/** Expiries this close are read every cycle (Aevo's dailies and the next weekly). */
+export const AEVO_NEAR_MS = 7 * 86_400_000;
+
+/**
+ * Which expiries a chain read fetches (row 119): every near one, every far one never read, and the stalest
+ * half of the rest — so each far expiry is re-read every other cycle (≤ ~2 polls old, the bound LatestChains
+ * already allows a slow venue). The four assets share the 5/s limiter: reading all 36 expiries + 4 indexes
+ * every cycle was ~8 s of queue alone, and BTC/ETH kept missing the 12 s chain deadline.
+ */
+export function aevoExpiriesToRead(expiries: string[], lastRead: (expiry: string) => number | undefined, now: number): string[] {
+  const near: string[] = [];
+  const far: string[] = [];
+  for (const e of expiries) (Number(e) / 1e6 - now <= AEVO_NEAR_MS || lastRead(e) == null ? near : far).push(e);
+  const stalest = [...far].sort((a, b) => lastRead(a)! - lastRead(b)!).slice(0, Math.ceil(far.length / 2));
+  return expiries.filter((e) => near.includes(e) || stalest.includes(e));
+}
+
 export class AevoAdapter implements OptionsVenueAdapter {
   readonly venue: Venue = 'aevo';
   private readonly health = new HealthTracker('aevo', 'aevo:rest', 90_000);
   // No published number: 429 + X-RETRY-AFTER (ns) is the documented signal (row 115).
   readonly limiter = new BackoffLimiter(AEVO_FAST_PACE, AEVO_SAFE_PACE, 10 * 60_000);
   private readonly markets = new Map<string, { ts: number; expiries: string[] }>();
+  /** Last options-chain read per `asset|expiry` (ns), with its read time. */
+  private readonly chains = new Map<string, { ts: number; chain: AevoChain }>();
 
   constructor(private readonly baseUrl: string = AEVO_BASE_URL) {}
 
@@ -134,18 +153,24 @@ export class AevoAdapter implements OptionsVenueAdapter {
     try {
       const now = Date.now();
       const expiries = (await this.expiries(underlying)).filter((e) => Number(e) / 1e6 > now);
+      const toRead = aevoExpiriesToRead(expiries, (e) => this.chains.get(`${underlying}|${e}`)?.ts, now);
       // All reads at once, paced by the limiter: one after another, BTC/ETH's 12 expiries at ~0.9 s each
       // from the VPS overran the 12 s chain deadline on most cycles (row 118).
       const [indexRes, ...chains] = await Promise.all([
         this.get<{ price?: string }>(`/index?asset=${underlying}`),
-        ...expiries.map((expiry) => this.get<AevoChain>(`/options-chain?asset=${underlying}&expiry=${expiry}`)),
+        ...toRead.map((expiry) => this.get<AevoChain>(`/options-chain?asset=${underlying}&expiry=${expiry}`)),
       ]);
+      const readTs = Date.now();
+      toRead.forEach((e, k) => this.chains.set(`${underlying}|${e}`, { ts: readTs, chain: chains[k] as AevoChain }));
+      for (const key of this.chains.keys()) if (key.startsWith(`${underlying}|`) && !expiries.includes(key.slice(underlying.length + 1))) this.chains.delete(key);
       const index = pos((indexRes as { price?: string }).price);
       const instruments: OptionInstrument[] = [];
       const quotes: OptionQuote[] = [];
-      const ts = Date.now();
-      for (const chain of chains) {
-        const mapped = mapAevoChain(chain as AevoChain, underlying, index, ts);
+      for (const e of expiries) {
+        const cached = this.chains.get(`${underlying}|${e}`);
+        if (!cached) continue;
+        // A far expiry re-used from the last cycle keeps its own read time as the quote ts.
+        const mapped = mapAevoChain(cached.chain, underlying, index, cached.ts);
         instruments.push(...mapped.instruments);
         quotes.push(...mapped.quotes);
       }
