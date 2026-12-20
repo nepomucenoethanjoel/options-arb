@@ -134,12 +134,18 @@ export class AevoAdapter implements OptionsVenueAdapter {
     try {
       const now = Date.now();
       const expiries = (await this.expiries(underlying)).filter((e) => Number(e) / 1e6 > now);
-      const index = pos((await this.get<{ price?: string }>(`/index?asset=${underlying}`)).price);
+      // All reads at once, paced by the limiter: one after another, BTC/ETH's 12 expiries at ~0.9 s each
+      // from the VPS overran the 12 s chain deadline on most cycles (row 118).
+      const [indexRes, ...chains] = await Promise.all([
+        this.get<{ price?: string }>(`/index?asset=${underlying}`),
+        ...expiries.map((expiry) => this.get<AevoChain>(`/options-chain?asset=${underlying}&expiry=${expiry}`)),
+      ]);
+      const index = pos((indexRes as { price?: string }).price);
       const instruments: OptionInstrument[] = [];
       const quotes: OptionQuote[] = [];
-      for (const expiry of expiries) {
-        const chain = await this.get<AevoChain>(`/options-chain?asset=${underlying}&expiry=${expiry}`);
-        const mapped = mapAevoChain(chain, underlying, index, Date.now());
+      const ts = Date.now();
+      for (const chain of chains) {
+        const mapped = mapAevoChain(chain as AevoChain, underlying, index, ts);
         instruments.push(...mapped.instruments);
         quotes.push(...mapped.quotes);
       }

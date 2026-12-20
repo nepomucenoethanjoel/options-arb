@@ -244,6 +244,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 - **Read (row 91):** `GET /markets?asset=X&instrument_type=OPTION` (expiries,
   cached), one `GET /options-chain?asset=X&expiry=<ns>` per expiry (bid/ask
   USD per coin + size in coin + IV), `GET /index?asset=X`. BTC, ETH, SOL, HYPE only.
+  The expiry reads run concurrently at the 5/s pace: 12 BTC/ETH expiries in ~3.4 s from the VPS,
+  ~12 s one after another, past the 12 s chain deadline (row 118).
 - **Fees (docs):** taker 0.05% of index notional capped at 12.5% of premium;
   settlement 0.015% capped at 12.5% of payout on Friday expiries (charged
   every expiry, conservative).

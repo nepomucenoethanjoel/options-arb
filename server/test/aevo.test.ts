@@ -84,6 +84,31 @@ describe('AevoAdapter', () => {
     expect(await a.getChain('ZEC')).toEqual({ instruments: [], quotes: [] });
     expect(a.getHealth().status).toBe('ok');
   });
+
+  it('reads the expiries concurrently (row 118): slow answers overlap instead of adding up', async () => {
+    const expiries = ['4000000000000000000', '4000086400000000000', '4000172800000000000', '4000259200000000000'];
+    let inFlight = 0;
+    let peak = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, 300));
+      inFlight--;
+      const exp = /expiry=(\d+)/.exec(url)?.[1];
+      const body = url.includes('/markets')
+        ? expiries.map((expiry) => ({ underlying_asset: 'BTC', expiry, is_active: true }))
+        : url.includes('/index')
+          ? { price: '50000' }
+          : { asset: 'BTC', options: { calls: null, puts: null }, _expiry: exp };
+      return { ok: true, status: 200, json: async () => body } as Response;
+    }));
+    const a = new AevoAdapter('https://aevo.test');
+    const started = Date.now();
+    await a.getChain('BTC');
+    // Serial: 6 reads × (300 ms + the 200 ms pace) ≈ 3 s. Concurrent: the markets read, then the rest overlapping (~1.4 s).
+    expect(Date.now() - started).toBeLessThan(2_200);
+    expect(peak).toBeGreaterThan(1);
+  });
 });
 
 describe('Aevo 429 back-off (row 115)', () => {
