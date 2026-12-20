@@ -139,6 +139,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 - **Index symbols (row 105):** the app's US500 / US100 rows read Hypercall's `SP500` / `XYZ100`
   (Hyperliquid xyz oracles; 7219.2 / 26452 vs Derive 7219.3 / 26455 and Paradex 7219.4 / 26454 on
   2026-12-09). Hypercall's WTI expires 21:00, Derive's 19:30, so they never match.
+- **GOLD (row 117):** spot gold on Hyperliquid's oracle → the app's XAUT row, flagged `wrapper_basis`
+  (~0.4% above the XAUT token's index on 2026-12-20).
 - **Contracts (row 103):** Mainnet Alpha, operator-controlled. A 2-of-3 Safe (plain-wallet signers)
   drives a 30-second timelock that can upgrade the exchange and every user account at once; a single
   operator key sequences all trading; no audit published. Treat balances there as custodial. The
@@ -209,6 +211,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 - **Read:** public REST `/options/contracts` + tickers per `{U}_USDT` (rows 58–61).
 - **Fees (row 59):** taker 0.03% (BTC/ETH) / 0.05% (others) capped at 12.5% of
   premium; settle 0.015% capped at 12.5% of intrinsic.
+- **CL (row 117):** Gate's `CL_USDT` oil family → the app's WTI row, flagged `wrapper_basis`; 1 barrel
+  per contract, 08:00 UTC expiries.
 - **Index incident (row 110):** 2026-12-14 ~02:05–02:35 UTC the options `index_price` sat 0.7–1.15% under
   Gate's own spot/futures on every crypto underlying; makers quoted off it (`index_drift`).
 - **Settles:** USDT; window assumed 0.5 h. No pre-expiry halt: ETH dailies filled at 07:59:59 before
@@ -218,7 +222,7 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 
 - **Read:** public REST markets + `/markets/summary?market=ALL` (rows 65–68, 96). The ALL summary is ~9.7 MB (16.8k markets, 918 KB gzipped): one read per cycle shared by every underlying, 25 s deadline; one shared `/markets` read, served stale while it refreshes (row 116).
 - **TradFi (rows 96, 105, 112):** equities META NVDA SPCX MU MSTR TSLA LLY AAPL AMZN MSFT AMD SNDK
-  NET NKE BB, ANT, US500 and US100 expire **21:00 UTC** on New York's calendar: a holiday week
+  NET NKE BB PLTR DELL, ANT, US500 and US100 expire **21:00 UTC** on New York's calendar: a holiday week
   expires the day before (2026-12-24 at 18:00, the early close; 2026-12-31), 20:00 UTC under US
   daylight time (CL 18:30, XAU 17:30). Hypercall lists the holidays themselves (2026-12-25,
   2027-01-01), so those weeks don't pair. Fractional strikes are written `11_5` in the symbol.

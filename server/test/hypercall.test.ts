@@ -119,7 +119,7 @@ const sp500 = JSON.parse(readFileSync(new URL('./fixtures/hypercall-sp500.json',
 
 describe('Hypercall index symbols', () => {
   it("SP500 maps to the app's US500 row at 21:00 UTC; the venue's own symbol stays the instrument id", () => {
-    expect(HYPERCALL_SYMBOLS).toEqual({ US500: 'SP500', US100: 'XYZ100' });
+    expect(HYPERCALL_SYMBOLS).toEqual({ US500: 'SP500', US100: 'XYZ100', XAUT: 'GOLD' });
     const { instrument, quote } = mapHypercallSummary(sp500.result[0], 'US500')!;
     expect(instrument).toEqual({ venue: 'hypercall', instrumentId: 'SP500-20261218-7200-C', underlying: 'US500', expiryTs: Date.UTC(2026, 11, 18, 21), expiryDate: '20261218', strike: 7200, kind: 'call' });
     expect(quote).toMatchObject({ bid: 103.578, indexPrice: 7219.4, flags: ['single_maker'] });
@@ -140,5 +140,17 @@ describe('Hypercall index symbols', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+/** GOLD Dec-21 3450 C/P captured 2026-12-20 (maker wallet and token addresses replaced) — row 117. */
+const gold = JSON.parse(readFileSync(new URL('./fixtures/hypercall-gold.json', import.meta.url), 'utf8'));
+
+describe('Hypercall GOLD', () => {
+  it("maps to the app's XAUT row flagged wrapper_basis (spot gold, not the token), keeping single_maker", () => {
+    const { instrument, quote } = mapHypercallSummary(gold.result[0], 'XAUT')!;
+    expect(instrument).toMatchObject({ venue: 'hypercall', instrumentId: 'GOLD-20261221-3450-C', underlying: 'XAUT', strike: 3450, kind: 'call' });
+    expect(quote.flags).toEqual(['single_maker', 'wrapper_basis']);
+    expect(mapHypercallSummary(gold.result[0], 'GOLD', 'GOLD')!.quote.flags).toEqual(['single_maker']);
   });
 });
