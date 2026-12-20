@@ -52,9 +52,10 @@ describe('Alerter — transports and gating', () => {
       ...base,
       telegramBotToken: 'T0K',
       telegramChatId: '12345',
-    }).process([sig({ expectedTotalNetUsdc: null })]);
+    }).process([sig({ expectedTotalNetUsdc: null, capitalUsdc: 1200 })]);
     const { url, body } = lastPost();
     expect(url).toBe('https://api.telegram.org/botT0K/sendMessage');
+    expect(String(body.text)).toContain('size 0.4855 · $583 capital · APY 5%');
     expect(body.chat_id).toBe('12345');
     expect(String(body.text)).toContain('ZEC-20261225-1700-C');
     expect(String(body.text)).toContain('17.3 vol pts');

@@ -256,6 +256,9 @@ export interface PairAlternative {
   maxExecutableSize: number | null;
   totalNetUsdc: number | null;
   honestTotalNetUsdc: number | null;
+  /** Capital the pair ties up per contract (see Signal.capitalUsdc). */
+  capitalUsdc?: number | null;
+  roiApyPct?: number | null;
   flags: string[];
 }
 
@@ -290,6 +293,9 @@ export interface Signal {
   costsUsdc: number;
   /** Opportunity cost of a full collateral lock, USDC per unit (conservative). */
   capitalCostUsdc: number;
+  /** Capital the pair ties up per contract, USDC: the drag's base (CAPITAL_BASIS=margin: long premium + the
+   * short's initial margin, capped at full collateral; else full collateral). roiApyPct is net ÷ this, annualized. */
+  capitalUsdc?: number | null;
   /** Executable size: the binding book touch on each book leg (buy venue's
    * ask, sell venue's bid), capped by Olive pool capacity when Olive is a
    * leg (AMM depth beyond collateral is unknown — flagged). */

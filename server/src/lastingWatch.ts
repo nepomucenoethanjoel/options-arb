@@ -63,6 +63,9 @@ export interface LastingRun {
   honestUsdc: number;
   netPerContractUsdc: number | null;
   size: number | null;
+  /** Capital tied up per contract and the annualized return on it (absent in runs saved before they existed). */
+  capitalPerContractUsdc?: number | null;
+  roiApyPct?: number | null;
   alerted: boolean;
   /** Qualifying runs on this route in the last 24 h, this one included (0 until it qualifies). */
   recurrence: number;
@@ -140,6 +143,8 @@ export class LastingWatch {
           r.honestUsdc = honest;
           r.netPerContractUsdc = p.netAfterCapitalUsdc;
           r.size = p.size;
+          r.capitalPerContractUsdc = p.capitalUsdc ?? null;
+          r.roiApyPct = p.roiApyPct ?? null;
           r.kind = kind;
           if (honest > r.peakHonestUsdc) r.peakHonestUsdc = honest;
           if (r.recurrence > 0) this.dirty = true; // a qualified run's progress is saved too (throttled by the caller)
@@ -159,6 +164,8 @@ export class LastingWatch {
           honestUsdc: honest,
           netPerContractUsdc: p.netAfterCapitalUsdc,
           size: p.size,
+          capitalPerContractUsdc: p.capitalUsdc ?? null,
+          roiApyPct: p.roiApyPct ?? null,
           alerted: false,
           recurrence: 0,
         });
@@ -288,11 +295,18 @@ export function saveLastingState(file: string, state: LastingState): void {
   writeFileSync(file, JSON.stringify(state));
 }
 
+/** " · $X capital · APY y%": what the clip ties up and the annualized return on it. */
+export function capitalNote(perContract: number | null | undefined, size: number | null | undefined, apyPct: number | null | undefined): string {
+  const capital = perContract != null && size != null && size > 0 ? perContract * size : null;
+  return (capital != null ? ` · $${capital.toFixed(0)} capital` : '') + (apyPct != null ? ` · APY ${apyPct.toFixed(0)}%` : '');
+}
+
 export function formatIncident(g: Incident, now: number): string {
   const top = g.runs.slice(0, 3).map(
     (r) =>
       `• ${r.pairKey} — now $${r.honestUsdc.toFixed(0)} (peak $${r.peakHonestUsdc.toFixed(0)})` +
       `${r.netPerContractUsdc != null ? ` · $${r.netPerContractUsdc.toFixed(2)}/ctr` : ''}${r.size != null ? ` × ${r.size >= 10 ? r.size.toFixed(0) : r.size.toFixed(2)}` : ''}` +
+      capitalNote(r.capitalPerContractUsdc, r.size, r.roiApyPct) +
       ` · open ${minutes(now - r.startTs)}` +
       `${r.recurrence > 1 ? ` · ↻ run ${r.recurrence} in 24 h` : ''}`,
   );

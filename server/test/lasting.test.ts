@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { MatchRow, Signal } from '@options-arb/shared';
-import { formatIncident, groupIncidents, incidentKind, LastingWatch, loadLastingState, saveLastingState } from '../src/lastingWatch';
+import { capitalNote, formatIncident, groupIncidents, incidentKind, LastingWatch, loadLastingState, saveLastingState } from '../src/lastingWatch';
 import { indexDrifted } from '../src/signals/engine';
 
 function sig(overrides: Partial<Signal> = {}): Signal {
@@ -192,6 +192,24 @@ describe('groupIncidents / formatIncident', () => {
     expect(text).toContain('⏳ LASTING GAP — index drift · BTC · buy okx → sell gate');
     expect(text).toContain('BTC-20261218-64000-P');
     expect(text).toContain('open 5 min');
+  });
+
+  it("each run shows the capital its clip ties up and the APY on it, from the signal or the alternative route", () => {
+    const w = new LastingWatch(cfg);
+    let due: ReturnType<LastingWatch['observe']> = [];
+    const alt = {
+      buyVenue: 'deribit' as const, sellVenue: 'gate' as const, ivSpreadVols: 5, entryPriceUsdc: 13400, exitPriceUsdc: 13700,
+      netAfterCapitalUsdc: 200, maxExecutableSize: 4, totalNetUsdc: 800, honestTotalNetUsdc: 800, capitalUsdc: 2000, roiApyPct: 45, flags: [],
+    };
+    const signals = [sig({ capitalUsdc: 1500, alternatives: [alt] })];
+    for (let t = 0; t <= 5 * MIN; t += 30_000) due = w.observe(signals, t);
+    const byRoute = new Map(due.map((r) => [`${r.buyVenue}>${r.sellVenue}`, r]));
+    expect(byRoute.get('okx>gate')).toMatchObject({ capitalPerContractUsdc: 1500, roiApyPct: 60 });
+    expect(byRoute.get('deribit>gate')).toMatchObject({ capitalPerContractUsdc: 2000, roiApyPct: 45 });
+    const text = groupIncidents(due).map((g) => formatIncident(g, 5 * MIN)).join('\n');
+    expect(text).toContain('$245.00/ctr × 18 · $27000 capital · APY 60% · open 5 min');
+    expect(text).toContain('$200.00/ctr × 4.00 · $8000 capital · APY 45%');
+    expect(capitalNote(null, 18, null)).toBe('');
   });
 });
 
