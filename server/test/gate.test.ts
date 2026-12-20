@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bsPrice } from '@options-arb/shared';
-import { GateAdapter, mapGateChain, parseGateName } from '../src/adapters/gate';
+import { GATE_SYMBOLS, GateAdapter, mapGateChain, parseGateName } from '../src/adapters/gate';
 import { feeModels } from '../src/signals/fees';
 
 /** Trimmed real responses captured 2026-11-05 (contracts + tickers, BTC_USDT and SOL_USDT). */
@@ -85,5 +85,30 @@ describe('Gate fee model', () => {
 
   it('adds the settlement fee in the money: min(1.5 bps notional, 12.5% intrinsic)', () => {
     expect(fee.perContract({ ...base, underlying: 'BTC', strike: 70_000, legPrice: 10_500 })).toBeCloseTo(24 + 12, 9);
+  });
+});
+
+/** CL Dec-22 86P/85P captured 2026-12-20 — row 117. */
+const cl = load('gate-cl.json');
+
+describe('Gate CL', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reads the CL family for the app's WTI row, flagged wrapper_basis", async () => {
+    expect(GATE_SYMBOLS.WTI).toEqual({ symbol: 'CL', flags: ['wrapper_basis'] });
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(String(url));
+      return { ok: true, status: 200, json: async () => (String(url).includes('/contracts') ? cl.contracts : cl.tickers) };
+    }));
+    const { instruments, quotes } = await new GateAdapter('https://x').getChain('WTI');
+    expect(urls.every((u) => u.includes('underlying=CL_USDT'))).toBe(true);
+    expect(instruments.map((i) => [i.instrumentId, i.underlying, i.strike])).toEqual([
+      ['CL_USDT-20261222-86-P', 'WTI', 86],
+      ['CL_USDT-20261222-85-P', 'WTI', 85],
+    ]);
+    expect(quotes.every((q) => q.flags?.[0] === 'wrapper_basis')).toBe(true);
+    expect(parseGateName('CL_USDT-20261222-86-P', 'CL')).not.toBeNull();
+    expect(mapGateChain(cl.contracts, cl.tickers, 'SOL', 0).quotes).toHaveLength(0);
   });
 });

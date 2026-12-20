@@ -44,6 +44,8 @@ export const PARADEX_BASES: Record<string, ParadexBase> = {
   // Listed by 2026-12-16 (row 112). AAPL AMZN MSFT AMD SNDK pair with Hypercall; NET NKE BB STRK are Paradex-only.
   AAPL: b('AAPL'), AMZN: b('AMZN'), MSFT: b('MSFT'), AMD: b('AMD'), SNDK: b('SNDK'),
   NET: b('NET'), NKE: b('NKE'), BB: b('BB'), STRK: b('STRK'),
+  // PLTR and DELL pair with Hypercall (row 117).
+  PLTR: b('PLTR'), DELL: b('DELL'),
   US500: b('US500'), US100: b('US100'),
   WTI: b('CL', ['wrapper_basis']),
   XAUT: b('XAU', ['wrapper_basis']),

@@ -35,8 +35,10 @@ const HYPERCALL_LISTING_TTL_MS = 10 * 60_000;
 export const HYPERCALL_FAST_PACE = { minIntervalMs: 200, windowMs: 2_000, maxPerWindow: 10 } as const;
 export const HYPERCALL_SAFE_PACE = { minIntervalMs: 250, windowMs: 2_000, maxPerWindow: 5 } as const;
 const NAME_RE = /^([A-Z0-9]+)-(\d{8})-([\d.]+)-([CP])$/;
-/** App underlying → Hypercall symbol where they differ (indices on Hyperliquid's xyz oracles; row 105). */
-export const HYPERCALL_SYMBOLS: Record<string, string> = { US500: 'SP500', US100: 'XYZ100' };
+/** App underlying → Hypercall symbol where they differ (indices on Hyperliquid's xyz oracles; row 105; GOLD row 117). */
+export const HYPERCALL_SYMBOLS: Record<string, string> = { US500: 'SP500', US100: 'XYZ100', XAUT: 'GOLD' };
+/** Hypercall's GOLD tracks spot gold, not the XAUT token the other venues quote: a different level (row 117). */
+const HYPERCALL_FLAGS: Record<string, string[]> = { XAUT: ['wrapper_basis'] };
 
 interface RfqQuote {
   wallet?: string;
@@ -66,6 +68,11 @@ const num = (v: unknown): number | null => {
 const pos = (v: unknown): number | null => {
   const x = num(v);
   return x != null && x > 0 ? x : null;
+};
+
+const quoteFlags = (own: string[], fixed: string[] | undefined): string[] | undefined => {
+  const all = [...own, ...(fixed ?? [])];
+  return all.length > 0 ? all : undefined;
 };
 
 export function mapHypercallSummary(
@@ -127,7 +134,7 @@ export function mapHypercallSummary(
     greeks: { delta: num(g.delta), gamma: num(g.gamma), vega: num(g.vega), theta: num(g.theta), rho: num(g.rho) },
     openInterest: num(raw.open_interest),
     source: 'hypercall:rfq',
-    flags: wallets.size === 1 ? ['single_maker'] : undefined,
+    flags: quoteFlags(wallets.size === 1 ? ['single_maker'] : [], HYPERCALL_FLAGS[underlying]),
   };
   return { instrument, quote };
 }

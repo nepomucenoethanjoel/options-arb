@@ -26,6 +26,9 @@ import { HealthTracker, RateLimiter, fetchWithTimeout } from '../util';
 
 export const GATE_BASE_URL = 'https://api.gateio.ws/api/v4';
 const CONTRACT_CACHE_TTL_MS = 10 * 60_000;
+/** App underlying → Gate family where they differ. CL is WTI crude on Gate's own index (row 117). */
+export const GATE_SYMBOLS: Record<string, { symbol: string; flags?: string[] }> = { WTI: { symbol: 'CL', flags: ['wrapper_basis'] } };
+const gateSymbol = (underlying: string): string => GATE_SYMBOLS[underlying]?.symbol ?? underlying;
 const NAME_RE = /^([A-Z0-9]+)_USDT-(\d{4})(\d{2})(\d{2})-([\d.]+)-([CP])$/;
 
 interface RawContract { name?: string; strike_price?: string; is_call?: boolean; expiration_time?: number; multiplier?: string; is_active?: boolean }
@@ -42,7 +45,7 @@ const pos = (v: unknown): number | null => {
 
 export function parseGateName(name: string, underlying: string): OptionInstrument | null {
   const m = NAME_RE.exec(name);
-  if (!m || m[1] !== underlying) return null;
+  if (!m || m[1] !== gateSymbol(underlying)) return null;
   const expiryTs = Date.UTC(Number(m[2]), Number(m[3]) - 1, Number(m[4]), 8);
   const strike = Number(m[5]);
   if (!Number.isFinite(strike)) return null;
@@ -52,6 +55,7 @@ export function parseGateName(name: string, underlying: string): OptionInstrumen
 /** Contracts + tickers → instruments + USD(T) quotes with sizes in coin. */
 export function mapGateChain(contracts: RawContract[], tickers: RawTicker[], underlying: string, now: number): { instruments: OptionInstrument[]; quotes: OptionQuote[] } {
   const tick = new Map(tickers.map((t) => [t.name, t]));
+  const flags = GATE_SYMBOLS[underlying]?.flags;
   const instruments: OptionInstrument[] = [];
   const quotes: OptionQuote[] = [];
   for (const c of contracts) {
@@ -77,6 +81,7 @@ export function mapGateChain(contracts: RawContract[], tickers: RawTicker[], und
       ivSource: 'market',
       greeks: { delta: num(t.delta), gamma: num(t.gamma), vega: num(t.vega), theta: num(t.theta), rho: null },
       source: 'gate:rest',
+      ...(flags?.length ? { flags: [...flags] } : {}),
     });
   }
   return { instruments, quotes };
@@ -111,7 +116,7 @@ export class GateAdapter implements OptionsVenueAdapter {
   private async contracts(underlying: string): Promise<RawContract[]> {
     const cached = this.contractCache.get(underlying);
     if (cached && Date.now() - cached.ts < CONTRACT_CACHE_TTL_MS) return cached.list;
-    const list = await this.get<RawContract[]>(`/options/contracts?underlying=${underlying}_USDT`);
+    const list = await this.get<RawContract[]>(`/options/contracts?underlying=${gateSymbol(underlying)}_USDT`);
     this.contractCache.set(underlying, { ts: Date.now(), list: Array.isArray(list) ? list : [] });
     return Array.isArray(list) ? list : [];
   }
@@ -124,7 +129,7 @@ export class GateAdapter implements OptionsVenueAdapter {
         this.health.ok();
         return { instruments: [], quotes: [] };
       }
-      const tickers = await this.get<RawTicker[]>(`/options/tickers?underlying=${underlying}_USDT`);
+      const tickers = await this.get<RawTicker[]>(`/options/tickers?underlying=${gateSymbol(underlying)}_USDT`);
       const chain = mapGateChain(contracts, Array.isArray(tickers) ? tickers : [], underlying, Date.now());
       this.health.ok();
       return chain;
