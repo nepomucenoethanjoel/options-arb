@@ -111,7 +111,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 
 ## Coincall
 
-- **Read:** public REST, the whole option chain per call (rows 26–27, 33–35).
+- **Read:** public REST, the whole option chain per call (rows 26–27, 33–35). Only underlyings in
+  `/open/public/config/v1`'s option bases are read (30-min listing cache, row 121).
 - **Fees (row 34):** taker 0.03% of index notional (BTC/ETH) / 0.06% (alts), capped at
   12.5% of premium; delivery min(0.015% × index, 12.5% × intrinsic) except dailies.
 - **Settles:** USDT; 15-min pre-expiry halt (`trading_cutoff`).
@@ -211,7 +212,9 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 
 ## Gate
 
-- **Read:** public REST `/options/contracts` + tickers per `{U}_USDT` (rows 58–61).
+- **Read:** public REST `/options/contracts` + tickers per `{U}_USDT` (rows 58–61), only for
+  underlyings in `/options/underlyings` (30-min listing cache); requests time out at 11 s — Gate's
+  server takes up to ~9.5 s at times (row 121).
 - **Fees (row 59):** taker 0.03% (BTC/ETH) / 0.05% (others) capped at 12.5% of
   premium; settle 0.015% capped at 12.5% of intrinsic.
 - **CL (row 117):** Gate's `CL_USDT` oil family → the app's WTI row, flagged `wrapper_basis`; 1 barrel

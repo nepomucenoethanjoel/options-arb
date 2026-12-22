@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BackoffLimiter, fetchWithTimeout, withDeadline } from '../src/util';
+import { BackoffLimiter, ListedUnderlyings, fetchWithTimeout, withDeadline } from '../src/util';
 
 describe('withDeadline', () => {
   it('passes a prompt answer through and rejects a slow one at the deadline', async () => {
@@ -72,5 +72,25 @@ describe('BackoffLimiter (row 115)', () => {
     l.throttled(-5);
     expect(l.isThrottled()).toBe(true);
     expect(l.pace()).toEqual(safe);
+  });
+});
+
+describe('ListedUnderlyings', () => {
+  it('loads once per ttl, keeps the last list when a refresh fails, and answers null before any load', async () => {
+    let calls = 0;
+    let fail = true;
+    const l = new ListedUnderlyings(async () => {
+      calls++;
+      if (fail) throw new Error('down');
+      return ['BTC', 'SOL'];
+    }, 1000);
+    expect(await l.has('BTC', 0)).toBeNull();
+    fail = false;
+    expect(await l.has('BTC', 1)).toBe(true); // nothing loaded yet: retried at once
+    expect(await l.has('NVDA', 2)).toBe(false);
+    expect(calls).toBe(2);
+    fail = true;
+    expect(await l.has('SOL', Date.now() + 5000)).toBe(true); // refresh failed: last list stands
+    expect(calls).toBe(3);
   });
 });

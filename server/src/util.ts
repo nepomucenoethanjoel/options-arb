@@ -166,3 +166,37 @@ export function fetchWithTimeout(
   const signal = init.signal ? AbortSignal.any([init.signal, deadline]) : deadline;
   return fetch(input, { ...init, signal });
 }
+
+/**
+ * A venue's listed underlyings from one listing read, refreshed every `ttlMs` (one read in flight). `has`
+ * answers null while nothing has loaded (a failed first read): the caller then reads as if listed. A failed
+ * refresh keeps the last list.
+ */
+export class ListedUnderlyings {
+  private set: Set<string> | null = null;
+  private ts = 0;
+  private inflight: Promise<void> | null = null;
+
+  constructor(
+    private readonly load: () => Promise<Iterable<string>>,
+    private readonly ttlMs: number,
+  ) {}
+
+  async has(symbol: string, now = Date.now()): Promise<boolean | null> {
+    if (this.set == null || now - this.ts >= this.ttlMs) {
+      this.inflight ??= this.load()
+        .then((list) => {
+          this.set = new Set(list);
+          this.ts = Date.now();
+        })
+        .catch(() => {
+          if (this.set) this.ts = Date.now(); // keep the last list; retry after another ttl
+        })
+        .finally(() => {
+          this.inflight = null;
+        });
+      await this.inflight;
+    }
+    return this.set ? this.set.has(symbol) : null;
+  }
+}

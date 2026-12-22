@@ -51,25 +51,44 @@ describe('Gate chain mapping (live fixtures)', () => {
   });
 });
 
+const gateListing = [{ name: 'BTC_USDT' }, { name: 'SOL_USDT' }, { name: 'ZEC_USDT' }, { name: 'CL_USDT' }];
+const isGateListing = (url: string) => String(url).includes('/options/underlyings');
+
 describe('GateAdapter.getChain', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('reads contracts + tickers and marks health ok', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => (String(url).includes('/contracts') ? sol.contracts : sol.tickers) })));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => (isGateListing(url) ? gateListing : String(url).includes('/contracts') ? sol.contracts : sol.tickers) })));
     const a = new GateAdapter('https://x');
     expect((await a.getChain('SOL')).quotes).toHaveLength(3);
     expect(a.getHealth().status).toBe('ok');
   });
 
   it('an unlisted underlying (contracts: 400 CONTRACT_NOT_FOUND) is an empty chain without a tickers read; other 400s fail', async () => {
-    const fetchMock = vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ label: 'CONTRACT_NOT_FOUND' }) }));
+    const fetchMock = vi.fn(async (url: string) => (isGateListing(url) ? { ok: true, status: 200, json: async () => gateListing } : { ok: false, status: 400, json: async () => ({ label: 'CONTRACT_NOT_FOUND' }) }));
     vi.stubGlobal('fetch', fetchMock);
     const a = new GateAdapter('https://x');
     expect(await a.getChain('ZEC')).toEqual({ instruments: [], quotes: [] });
-    expect(fetchMock).toHaveBeenCalledTimes(1); // live: tickers?underlying=ZEC_USDT answers INVALID_PARAM_VALUE
+    expect(fetchMock.mock.calls.filter(([u]) => !isGateListing(u))).toHaveLength(1); // live: tickers?underlying=ZEC_USDT answers INVALID_PARAM_VALUE
     expect(a.getHealth().status).toBe('ok');
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ label: 'INVALID_PARAM_VALUE' }) })));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (isGateListing(url) ? { ok: true, status: 200, json: async () => gateListing } : { ok: false, status: 400, json: async () => ({ label: 'INVALID_PARAM_VALUE' }) })));
     await expect(new GateAdapter('https://x').getChain('BTC')).rejects.toThrow('INVALID_PARAM_VALUE');
+  });
+
+  it('an underlying Gate does not list costs no request after the listing read; a failed or empty listing reads as before (row 121)', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(String(url));
+      return { ok: true, status: 200, json: async () => (isGateListing(url) ? gateListing : String(url).includes('/contracts') ? sol.contracts : sol.tickers) };
+    }));
+    const a = new GateAdapter('https://x');
+    expect(await a.getChain('NVDA')).toEqual({ instruments: [], quotes: [] });
+    expect(urls).toEqual(['https://x/options/underlyings']);
+    expect(a.getHealth().status).toBe('ok');
+    for (const bad of [[], { message: 'x' }]) {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => (isGateListing(url) ? bad : String(url).includes('/contracts') ? sol.contracts : sol.tickers) })));
+      expect((await new GateAdapter('https://x').getChain('SOL')).quotes).toHaveLength(3);
+    }
   });
 });
 
@@ -98,6 +117,7 @@ describe('Gate CL', () => {
     expect(GATE_SYMBOLS.WTI).toEqual({ symbol: 'CL', flags: ['wrapper_basis'] });
     const urls: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (isGateListing(url)) return { ok: true, status: 200, json: async () => gateListing };
       urls.push(String(url));
       return { ok: true, status: 200, json: async () => (String(url).includes('/contracts') ? cl.contracts : cl.tickers) };
     }));

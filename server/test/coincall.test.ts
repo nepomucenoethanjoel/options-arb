@@ -42,6 +42,9 @@ describe('Coincall mapping (live fixture)', () => {
   });
 });
 
+const listing = { code: 0, data: { optionConfig: { SOLUSD: { symbol: 'SOLUSD', base: 'SOL' }, ZECUSD: { symbol: 'ZECUSD', base: 'ZEC' } } } };
+const isListing = (url: string) => String(url).includes('/open/public/config/v1');
+
 describe('CoincallAdapter.getChain', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -50,7 +53,7 @@ describe('CoincallAdapter.getChain', () => {
       'fetch',
       vi.fn(async (url: string) => ({
         ok: true,
-        json: async () => (String(url).includes('getInstruments') ? fixture.instruments : fixture.chain),
+        json: async () => (isListing(url) ? listing : String(url).includes('getInstruments') ? fixture.instruments : fixture.chain),
       })),
     );
     const a = new CoincallAdapter('https://x');
@@ -78,6 +81,7 @@ describe('CoincallAdapter.getChain', () => {
       'fetch',
       vi.fn(async (url: string) => {
         clock += 300; // clears the 250 ms request spacing
+        if (isListing(url)) return { ok: true, json: async () => listing };
         if (String(url).includes('getInstruments')) return { ok: true, json: async () => fixture.instruments };
         chainReads++;
         return { ok: true, json: async () => served.shift() ?? fixture.chain };
@@ -108,6 +112,27 @@ describe('CoincallAdapter.getChain', () => {
     expect(quotes[0].ts).toBe(clock);
     expect(quotes[0].flags).toBeUndefined();
     vi.restoreAllMocks();
+  });
+
+  it('an underlying Coincall does not list costs no request after the listing read (row 121)', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(String(url));
+      return { ok: true, json: async () => (isListing(url) ? listing : String(url).includes('getInstruments') ? fixture.instruments : fixture.chain) };
+    }));
+    const a = new CoincallAdapter('https://x');
+    expect(await a.getChain('NVDA')).toEqual({ instruments: [], quotes: [] });
+    expect(await a.getChain('TSLA')).toEqual({ instruments: [], quotes: [] });
+    expect(urls).toEqual(['https://x/open/public/config/v1']);
+    expect(a.getHealth().status).toBe('ok');
+    expect((await a.getChain('SOL')).quotes).toHaveLength(3);
+  });
+
+  it('a failed or empty listing read falls back to reading every underlying', async () => {
+    for (const bad of [{ code: 500, msg: 'x' }, { code: 0, data: { optionConfig: {} } }]) {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: async () => (isListing(url) ? bad : String(url).includes('getInstruments') ? fixture.instruments : fixture.chain) })));
+      expect((await new CoincallAdapter('https://x').getChain('SOL')).quotes).toHaveLength(3);
+    }
   });
 
   it('an HTTP error fails health and throws', async () => {
