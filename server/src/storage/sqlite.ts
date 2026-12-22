@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Venue, VenueHealth } from '@options-arb/shared';
-import type { EpisodeBatch, EpisodeCursor, EpisodeRecord, EpisodeTier, SignalRecord, SpreadHistoryPoint, Storage } from './index';
+import type { EpisodeBatch, EpisodeCursor, EpisodeRecord, EpisodeTier, PruneStep, SignalRecord, SpreadHistoryPoint, Storage } from './index';
 
 /**
  * SQLite-backed Storage using Node's built-in `node:sqlite` (no native addon
@@ -244,6 +244,24 @@ export class SqliteStorage implements Storage {
     // Return the freed pages to the filesystem instead of holding them
     // forever (requires auto_vacuum=INCREMENTAL — see enableAutoVacuum).
     this.db.exec('PRAGMA incremental_vacuum;');
+    this.truncateWal();
+  }
+
+  pruneStep(olderThanTs: number, maxRows: number, maxPages: number): PruneStep {
+    // Rows arrive in ts order (a REPLACE re-inserts at the end), so the oldest maxRows by rowid are the
+    // candidates: O(maxRows) per slice, never a scan of the live table.
+    const deleted =
+      maxRows > 0
+        ? Number(
+            this.db.prepare('DELETE FROM signals WHERE rowid IN (SELECT rowid FROM signals ORDER BY rowid LIMIT ?) AND ts < ?').run(maxRows, olderThanTs).changes,
+          )
+        : 0;
+    if (maxPages > 0) this.db.exec(`PRAGMA incremental_vacuum(${Math.floor(maxPages)});`);
+    const freePages = Number((this.db.prepare('PRAGMA freelist_count').get() as { freelist_count: number }).freelist_count);
+    return { deleted, freePages };
+  }
+
+  truncateWal(): void {
     // Fold the WAL back into the main file and cut it to zero — see the
     // journal_size_limit note in the constructor.
     this.db.exec('PRAGMA wal_checkpoint(TRUNCATE);');

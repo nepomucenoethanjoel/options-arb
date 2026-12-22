@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 546 tests (incl. a golden
+1. **The verification stack is load-bearing.** 549 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -99,7 +99,8 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
   `handcheck-books.ts`, and DATA_SOURCES rows — same commit.
 - `server/src/scheduler.ts` — cycle orchestration + change-gated persistence;
   a venue slower than Derive's read uses its previous chain (≤ 2 polls old, quotes keep their own `ts`;
-  `latestChains.ts`), and signals price in slices of 250 contracts with event-loop yields (`computeSignalsYielding`);
+  `latestChains.ts`), signals past `HISTORY_RETENTION_DAYS` are pruned 2 min after start and hourly in
+  500-row slices with pauses (`historyPrune.ts`; one synchronous DELETE froze the VPS 2.5 min), and signals price in slices of 250 contracts with event-loop yields (`computeSignalsYielding`);
   wrapper markets (Olive SPYX for SPY …) quote the Olive leg at K·(token/ETF spot) and price it per
   hedge unit (`wrapperAmmQuote`, row 94);
   per-venue fee-adjusted prices on lite rows (`signals/bestVenue.ts`), surface

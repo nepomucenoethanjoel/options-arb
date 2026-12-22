@@ -18,6 +18,7 @@ import type { OptionsVenueAdapter, PairAlternative } from '@options-arb/shared';
 import type { AppConfig } from './config';
 import type { DeriveAdapter } from './adapters/derive';
 import type { AmmQuoteResult, OliveAdapter } from './adapters/olive';
+import { pruneHistory } from './historyPrune';
 import { matchChain } from './matching/engine';
 import { computeSignals, computeSignalsYielding, isPersistWorthy } from './signals/engine';
 import { effectivePrices } from './signals/bestVenue';
@@ -165,6 +166,9 @@ function burstSignature(s: Signal): string {
  *   persist → broadcast (WS) → alerts.
  * Never throws; venue failures land in the health snapshot.
  */
+
+const PRUNE_FIRST_DELAY_MS = 2 * 60_000;
+const PRUNE_INTERVAL_MS = 60 * 60_000;
 export class Orchestrator extends EventEmitter {
   latest: CyclePayload | null = null;
   /** Full-detail rows (quotes, greeks) keyed by pair — served via /api/pair. */
@@ -217,14 +221,7 @@ export class Orchestrator extends EventEmitter {
     this.running = true;
     this.startedAt = Date.now();
     void this.loop();
-    const pruneMs = this.cfg.historyRetentionDays * 86_400_000;
-    this.pruneTimer = setInterval(() => {
-      try {
-        this.storage.prune(Date.now() - pruneMs);
-      } catch (err) {
-        console.warn('[scheduler] prune failed:', err instanceof Error ? err.message : err);
-      }
-    }, 3_600_000);
+    this.schedulePrune(PRUNE_FIRST_DELAY_MS);
     this.watchRealtime();
   }
 
@@ -247,10 +244,30 @@ export class Orchestrator extends EventEmitter {
     this.timer = setTimeout(() => void this.loop(), delay);
   }
 
+  /**
+   * History prune: first a couple of minutes after start, then hourly, in slices (historyPrune.ts). Counting
+   * the first hour from start meant a server restarting more often than hourly never pruned at all (2026-12-21:
+   * 141 restarts in 20 h, the signals table 18 h past its retention).
+   */
+  private schedulePrune(delayMs: number): void {
+    this.pruneTimer = setTimeout(() => {
+      const cutoff = Date.now() - this.cfg.historyRetentionDays * 86_400_000;
+      void pruneHistory(this.storage, cutoff, { stopped: () => !this.running })
+        .then((r) => {
+          if (r.deleted > 0) console.log(`[scheduler] pruned ${r.deleted} signals in ${r.slices} slices, ${(r.ms / 1000).toFixed(1)}s`);
+        })
+        .catch((err) => console.warn('[scheduler] prune failed:', err instanceof Error ? err.message : err))
+        .finally(() => {
+          if (this.running) this.schedulePrune(PRUNE_INTERVAL_MS);
+        });
+    }, delayMs);
+    this.pruneTimer.unref?.();
+  }
+
   stop(): void {
     this.running = false;
     if (this.timer) clearTimeout(this.timer);
-    if (this.pruneTimer) clearInterval(this.pruneTimer);
+    if (this.pruneTimer) clearTimeout(this.pruneTimer);
     this.timer = null;
     this.pruneTimer = null;
     this.spotUnsub?.();

@@ -94,6 +94,12 @@ export interface EpisodeSummaryRow {
  * Signals only: the write-only observations archive was removed 2026-09-28
  * (nothing read it; the spread-history charts live on the signals table).
  */
+export interface PruneStep {
+  deleted: number;
+  /** Pages still on the freelist after this slice. */
+  freePages: number;
+}
+
 export interface Storage {
   recordSignals(rows: SignalRecord[]): void;
   /** Every venue's health in one transaction. */
@@ -110,6 +116,14 @@ export interface Storage {
    * the VPS. Each page is a complete query, so callers can yield between pages.
    */
   readEpisodeBatch(sinceTs: number, after: EpisodeCursor | null, limit: number): EpisodeBatch;
+  /** Every signal older than olderThanTs, then all freed pages, in one synchronous pass (tests, small tables). */
   prune(olderThanTs: number): void;
+  /**
+   * One bounded slice of a prune, its own transaction: up to maxRows signals older than olderThanTs, then up to
+   * maxPages freed pages returned to the filesystem. Callers yield between slices (historyPrune.ts).
+   */
+  pruneStep(olderThanTs: number, maxRows: number, maxPages: number): PruneStep;
+  /** Folds the WAL back into the main file and cuts it to zero. */
+  truncateWal(): void;
   close(): void;
 }
