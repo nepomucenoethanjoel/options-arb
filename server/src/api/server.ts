@@ -301,6 +301,48 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
 
   app.get('/api/olive-pools', async () => ({ pools: deps.olivePools?.latest() ?? [], thresholdUsd: cfg.olivePoolAlertUsd }));
 
+  // Read-only relay for the dashboard's position monitor (row 120): Derive answers its public account methods
+  // with CORS for derive.xyz only, so the browser asks through here. The wallet or subaccount id arrives in the
+  // body of each request and is neither stored nor logged (the server runs with logger: false).
+  app.post('/api/derive-account', async (req, reply) => {
+    const b = (req.body ?? {}) as { wallet?: unknown; subaccountId?: unknown };
+    const [method, params] =
+      typeof b.wallet === 'string' && /^0x[0-9a-fA-F]{40}$/.test(b.wallet)
+        ? ['get_subaccounts', { wallet: b.wallet }]
+        : Number.isSafeInteger(b.subaccountId) && (b.subaccountId as number) > 0
+          ? ['margin_watch', { subaccount_id: b.subaccountId }]
+          : [null, null];
+    if (!method) return reply.code(400).send({ error: 'wallet (0x… address) or subaccountId required' });
+    try {
+      const r = await fetch(`${cfg.deriveBaseUrl}/public/${method}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(params),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const j = (await r.json()) as { result?: unknown; error?: { message?: string } };
+      if (!r.ok || j.error) return reply.code(502).send({ error: `derive ${method}: ${j.error?.message ?? `HTTP ${r.status}`}` });
+      return { result: j.result };
+    } catch (e) {
+      return reply.code(502).send({ error: `derive ${method}: ${e instanceof Error ? e.message : String(e)}` });
+    }
+  });
+
+  // Lite rows for held contracts across underlyings (position monitor): ?c=ANT-20261231-135-P,… — every row of
+  // each contract's underlying, date, strike and kind, so the browser picks the one carrying its leg's venue.
+  app.get('/api/held-rows', async (req) => {
+    const want = String((req.query as { c?: string }).c ?? '')
+      .split(',')
+      .map((s) => /^([A-Z0-9]+)-(\d{8})-(\d+(?:\.\d+)?)-([CP])$/.exec(s.trim()))
+      .filter((m): m is RegExpExecArray => m != null)
+      .slice(0, 50)
+      .map((m) => ({ underlying: m[1], date: m[2], strike: Number(m[3]), kind: m[4] === 'C' ? 'call' : 'put' }));
+    const rows = (orchestrator.latest?.rows ?? []).filter((r) =>
+      want.some((w) => r.underlying === w.underlying && r.kind === w.kind && r.strike === w.strike && r.expiryDate.replace(/-/g, '') === w.date),
+    );
+    return { ts: orchestrator.latest?.ts ?? null, rows };
+  });
+
   app.get('/api/parity', async (req, reply) => {
     const q = req.query as { underlying?: string };
     const underlying = (q.underlying ?? '').trim().toUpperCase();
