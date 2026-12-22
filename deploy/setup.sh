@@ -11,7 +11,7 @@
 #     ~1.5 GB vite/tsc build memory spike entirely
 #   - 3-day signal retention (charts' finest windows are 6h/24h; the 7d
 #     button shows a shorter tail) — DB plateaus ~0.3-0.5 GB
-#   - Node heap capped at 256 MB via the systemd unit
+#   - Node heap capped at 384 MB via the systemd unit
 #   - 1 GB swap as headroom for a busy co-hosted neighbor
 #
 # Idempotent: safe to re-run.

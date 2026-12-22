@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { afterEach, describe, expect, it } from 'vitest';
+import { pruneHistory } from '../src/historyPrune';
 import { SqliteStorage } from '../src/storage/sqlite';
 
 // Static `import ... from 'node:sqlite'` is mangled by vitest's vite
@@ -147,6 +148,69 @@ describe('SqliteStorage', () => {
     // 5000 rows ≈ hundreds of pages; incremental_vacuum must give them back.
     expect(pagesAfter).toBeLessThan(pagesBefore);
     expect(pagesBefore - pagesAfter).toBeGreaterThan(100);
+  });
+});
+
+describe('stepwise history prune (pruneHistory)', () => {
+  const row = (ts: number, i: number) => ({
+    ts, pairKey: `SOL-20261030-${100 + i}-C`, underlying: 'SOL',
+    spreadVols: 1, spreadBps: 100, deriveIv: 0.5, oliveIv: 0.55, edgeUsdc: 0.1,
+    netAfterCapitalUsdc: 0.05, totalNetUsdc: 1, roiApyPct: 5, maxSize: 2, costsUsdc: 0.1,
+    score: 1, isOpportunity: true, isProfitable: true, flags: '',
+    ivs: { derive: 0.5, olive: 0.55 }, buyVenue: 'olive' as const, sellVenue: 'derive' as const,
+  });
+  const cutoff = Date.now() - 3 * 86_400_000;
+
+  it('deletes only rows past retention, in slices, and returns the freed pages', async () => {
+    const path = tmpPath();
+    const s = new SqliteStorage(path);
+    try {
+      s.recordSignals(Array.from({ length: 5000 }, (_, i) => row(cutoff - 86_400_000 + i, i)));
+      s.recordSignals(Array.from({ length: 700 }, (_, i) => row(cutoff + 1_000 + i, 6000 + i)));
+      const pagesBefore = Number((s as unknown as { db: InstanceType<typeof DatabaseSync> }).db.prepare('PRAGMA page_count').get()!.page_count);
+      const r = await pruneHistory(s, cutoff, { rows: 1_000, pages: 50, pauseMs: 0 });
+      expect(r.deleted).toBe(5000);
+      expect(r.slices).toBeGreaterThan(5); // 1,000-row slices, then page-return slices
+      expect(r.freePages).toBe(0);
+      expect(s.countSignals()).toBe(700);
+      const pagesAfter = Number((s as unknown as { db: InstanceType<typeof DatabaseSync> }).db.prepare('PRAGMA page_count').get()!.page_count);
+      expect(pagesBefore - pagesAfter).toBeGreaterThan(100);
+    } finally {
+      s.close();
+    }
+  });
+
+  it('each slice commits on its own: a restart mid-prune keeps what was deleted', async () => {
+    const path = tmpPath();
+    const s = new SqliteStorage(path);
+    s.recordSignals(Array.from({ length: 3000 }, (_, i) => row(cutoff - 60_000 + i, i)));
+    let slices = 0;
+    const partial = await pruneHistory(s, cutoff, { rows: 500, pages: 10, pauseMs: 0, stopped: () => ++slices >= 2 });
+    expect(partial.deleted).toBe(1000);
+    s.close(); // the process dies here
+    const again = new SqliteStorage(path);
+    try {
+      expect(again.countSignals()).toBe(2000);
+      expect((await pruneHistory(again, cutoff, { rows: 500, pauseMs: 0 })).deleted).toBe(2000);
+      expect(again.countSignals()).toBe(0);
+    } finally {
+      again.close();
+    }
+  });
+
+  it('yields between slices: other work runs while a prune is in progress', async () => {
+    const path = tmpPath();
+    const s = new SqliteStorage(path);
+    try {
+      s.recordSignals(Array.from({ length: 2000 }, (_, i) => row(cutoff - 60_000 + i, i)));
+      let ticks = 0;
+      const timer = setInterval(() => ticks++, 1);
+      await pruneHistory(s, cutoff, { rows: 200, pauseMs: 5 });
+      clearInterval(timer);
+      expect(ticks).toBeGreaterThan(3);
+    } finally {
+      s.close();
+    }
   });
 });
 

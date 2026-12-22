@@ -24,7 +24,7 @@ data source is public/read-only.
 
 **Slim profile** (default): the VPS never compiles anything — deploy.sh
 builds dists locally and ships them, the box installs production deps only
-(`--omit=dev`), Node's heap is capped at 256 MB, retention is 3 days, and a
+(`--omit=dev`), Node's heap is capped at 384 MB, retention is 3 days, and a
 1 GB swapfile absorbs co-hosting spikes. Steady footprint: **~150-250 MB
 RAM, ~0.3-0.5 GB DB plateau, ~0.7 GB app tree** — comfortable on a 1-2 GB
 box shared with another app. To go back to build-on-the-box (fatter:
