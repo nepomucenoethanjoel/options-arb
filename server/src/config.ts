@@ -219,6 +219,10 @@ export interface AppConfig {
   lastingAlertMinUsdc: number;
   /** A route alerted this recently is not alerted again by a new run. */
   lastingRealertMs: number;
+  /** RFQ maker runs qualify after this (they reprice in minutes). */
+  lastingMakerMinMs: number;
+  /** A run peaking at this honest total qualifies on its second cycle (0 = off). */
+  lastingInstantUsdc: number;
   /** Where the lane's runs and per-route history are saved (DATA_DIR/lasting.json); null = memory only. */
   lastingStateFile: string | null;
 }
@@ -397,6 +401,8 @@ export function loadConfig(): AppConfig {
     lastingAlertMinMs: num('LASTING_ALERT_MIN_MINUTES', 5) * 60_000,
     lastingAlertMinUsdc: num('LASTING_ALERT_MIN_USDC', 25),
     lastingRealertMs: num('LASTING_REALERT_MINUTES', 60) * 60_000,
+    lastingMakerMinMs: num('LASTING_MAKER_ALERT_MIN_MINUTES', 2) * 60_000,
+    lastingInstantUsdc: num('LASTING_ALERT_INSTANT_USDC', 250),
     lastingStateFile: join(str('DATA_DIR', './data'), 'lasting.json'),
   };
 }

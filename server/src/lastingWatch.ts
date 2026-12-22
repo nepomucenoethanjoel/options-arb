@@ -16,6 +16,10 @@ import { classifyPair } from './episodes';
  * ~2 h on 2026-12-16, 104 s to 19 min apart) posts again only after `realertMs`; every run still shows on the
  * tab, numbered by how many qualifying runs that route had in the last 24 h. State is saved to DATA_DIR so a
  * deploy neither forgets the day's runs nor re-alerts a route it just posted.
+ *
+ * Maker gaps are the lane's bulk (39 BTC OKX → Hypercall maker runs qualified in 24 h on 2026-12-22) and a maker
+ * reprices once filled, so a `maker_quote` run qualifies after `makerMinMs` (2 min). Any run peaking at
+ * `instantUsdc` qualifies once seen on a second cycle — two cycles, so a one-cycle flash never posts.
  */
 export type IncidentKind = 'index_drift' | 'olive_iv' | 'maker_quote' | 'book_outlier' | 'book_gap';
 
@@ -77,6 +81,10 @@ export interface LastingConfig {
   joinMs: number;
   /** A route alerted this recently is not alerted again by a new run (default 60 min). */
   realertMs?: number;
+  /** RFQ maker runs (`maker_quote`) qualify after this instead of `minMs`: makers get filled and reprice in minutes. */
+  makerMinMs?: number;
+  /** A run peaking at this honest total qualifies once seen on two cycles, whatever its age (0 = off). */
+  instantUsdc?: number;
 }
 
 export interface LastingSnapshot {
@@ -119,7 +127,11 @@ export class LastingWatch {
   }
 
   private qualifies(r: LastingRun): boolean {
-    return r.lastSeenTs - r.startTs >= this.cfg.minMs && r.peakHonestUsdc >= this.cfg.minUsdc;
+    if (r.peakHonestUsdc < this.cfg.minUsdc) return false;
+    const age = r.lastSeenTs - r.startTs;
+    const instant = this.cfg.instantUsdc ?? 0;
+    if (instant > 0 && r.peakHonestUsdc >= instant && age > 0) return true;
+    return age >= (r.kind === 'maker_quote' ? Math.min(this.cfg.makerMinMs ?? this.cfg.minMs, this.cfg.minMs) : this.cfg.minMs);
   }
 
   /** Folds one cycle in; returns runs that qualified and have not been alerted (seen this cycle). */
@@ -277,7 +289,7 @@ export function groupIncidents(runs: LastingRun[]): Incident[] {
   return out.sort((a, b) => b.runs[0]!.peakHonestUsdc - a.runs[0]!.peakHonestUsdc);
 }
 
-const minutes = (ms: number) => `${Math.max(1, Math.round(ms / 60_000))} min`;
+const minutes = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.round(ms / 60_000)} min`);
 
 /** Saved lasting state, or null when the file is missing or unreadable (start empty). */
 export function loadLastingState(file: string): LastingState | null {

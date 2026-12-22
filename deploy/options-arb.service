@@ -16,6 +16,8 @@ RestartSec=5
 # Cap the V8 heap so a cycle spike can't balloon the box. 256 MB ran out of heap
 # 141 times in 20 h at 39 tickers (2026-12-21); heap then peaked ~300 MB at 384.
 Environment=NODE_OPTIONS=--max-old-space-size=384
+# glibc keeps one malloc arena per thread; 2 caps fragmentation (RSS sat at the 550M MemoryHigh, 2026-12-22).
+Environment=MALLOC_ARENA_MAX=2
 # Leak guard on the whole cgroup (npm + tsx + node, ~300 MB steady): a runaway
 # restarts this service alone instead of pressuring the other apps on the box.
 MemoryHigh=550M

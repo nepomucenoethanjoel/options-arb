@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 561 tests (incl. a golden
+1. **The verification stack is load-bearing.** 564 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -108,7 +108,7 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
 - `server/src/contractWatch.ts` — Hypercall contract admin-change watcher (row 103): EIP-1967 slots, beacons, owners, timelock delay, Safe signers/threshold/nonce → `🛡 CONTRACTS` notice; snapshot in `DATA_DIR`, `/api/contract-watch`.
 - `server/src/listingWatch.ts` — listing & vol-gap watcher (row 104): venue listing endpoints → `🆕 LISTINGS`; a tracked expiry newly shared by two venues → `📅 EXPIRY`; a sustained whole-expiry bid-over-ask cross in vol terms, counting only strikes positive after both venues' fees, each contract listed → `📐 VOL GAP` and the dashboard's Vol gaps tab; snapshot in `DATA_DIR`, `/api/listing-watch`. Informational.
 - `server/src/lastingWatch.ts` — lasting-gap lane (row 110): headline-tier venue pairs joined across flicker, one `⏳ LASTING GAP`
-  notice per run once it has lasted `LASTING_ALERT_MIN_MINUTES` at `LASTING_ALERT_MIN_USDC`, labelled by cause (`index_drift` →
+  notice per run once it has lasted `LASTING_ALERT_MIN_MINUTES` at `LASTING_ALERT_MIN_USDC` (RFQ maker runs `LASTING_MAKER_ALERT_MIN_MINUTES`, 2; a run peaking at `LASTING_ALERT_INSTANT_USDC`, 250, on its second cycle), labelled by cause (`index_drift` →
   Olive → `single_maker` → `price_distortion` → book gap); `/api/lasting`, the Lasting tab. Each run line shows the capital its clip ties up and the APY on it (`capitalNote`, also on opportunity alerts; `Signal.capitalUsdc`, the drag's base). A route alerted within
   `LASTING_REALERT_MINUTES` (60) is not posted again by a new run, only listed and counted (`recurrence`, runs in 24 h);
   runs and that history are saved to `DATA_DIR/lasting.json` (at most once a minute, and on shutdown). `index_drift` (engine, informational):
