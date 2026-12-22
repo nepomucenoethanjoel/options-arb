@@ -433,3 +433,53 @@ describe('compression', () => {
     ws.close();
   });
 });
+
+describe('position monitor endpoints', () => {
+  const relayCfg = { ...cfg, deriveBaseUrl: 'https://derive.test/v3' } as AppConfig;
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('/api/held-rows returns every row of each named contract, whatever the underlying', async () => {
+    const app = await buildServer({ cfg, orchestrator: stubOrchestrator(), storage });
+    try {
+      const body = (await app.inject({ url: '/api/held-rows?c=SOL-20261030-100-C,ETH-20261030-2000-C,BAD' })).json();
+      expect(body.rows.map((r: { pairKey: string }) => r.pairKey).sort()).toEqual(['ETH-20261030-2000-C', 'SOL-20261030-100-C']);
+      expect((await app.inject({ url: '/api/held-rows?c=SOL-20261030-100-P' })).json().rows).toEqual([]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("/api/derive-account relays a wallet to get_subaccounts and an id to margin_watch, in the request body", async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify({ result: { ok: url.endsWith('get_subaccounts') ? 'ids' : 'account' } }), { status: 200 });
+    }));
+    const app = await buildServer({ cfg: relayCfg, orchestrator: stubOrchestrator(), storage });
+    try {
+      const wallet = '0x' + 'ab'.repeat(20);
+      expect((await app.inject({ method: 'POST', url: '/api/derive-account', payload: { wallet } })).json()).toEqual({ result: { ok: 'ids' } });
+      expect((await app.inject({ method: 'POST', url: '/api/derive-account', payload: { subaccountId: 7 } })).json()).toEqual({ result: { ok: 'account' } });
+      expect(calls).toEqual([
+        { url: 'https://derive.test/v3/public/get_subaccounts', body: { wallet } },
+        { url: 'https://derive.test/v3/public/margin_watch', body: { subaccount_id: 7 } },
+      ]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('/api/derive-account refuses anything but a wallet address or a positive integer id, and reports Derive errors as 502', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: { code: -32602, message: 'Invalid params' } }), { status: 200 })));
+    const app = await buildServer({ cfg: relayCfg, orchestrator: stubOrchestrator(), storage });
+    try {
+      for (const payload of [{}, { wallet: '0x123' }, { subaccountId: -1 }, { subaccountId: 1.5 }, { subaccountId: '7' }])
+        expect((await app.inject({ method: 'POST', url: '/api/derive-account', payload })).statusCode).toBe(400);
+      const res = await app.inject({ method: 'POST', url: '/api/derive-account', payload: { subaccountId: 7 } });
+      expect(res.statusCode).toBe(502);
+      expect(res.json().error).toContain('Invalid params');
+    } finally {
+      await app.close();
+    }
+  });
+});

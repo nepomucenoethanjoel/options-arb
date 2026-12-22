@@ -13,6 +13,8 @@ import { VolCompareView } from './components/VolCompareView';
 import { ParityView } from './components/ParityView';
 import { VolGapsPanel } from './components/VolGapsPanel';
 import { LastingPanel } from './components/LastingPanel';
+import { PositionsPanel } from './components/PositionsPanel';
+import { usePositionMonitor } from './positions';
 import { filterRows, useVenueFilter, visibleSignal } from './venueFilter';
 import { pairLabel, usd, fmtSize } from './format';
 
@@ -26,7 +28,9 @@ export default function App() {
   const [preset, setPreset] = useState<ShowPreset>('profitable');
   const [kind, setKind] = useState<'all' | 'call' | 'put'>('all');
   const [selectedPair, setSelectedPair] = useState<string | null>(null);
-  const [tab, setTab] = useState<'profit' | 'best' | 'vols' | 'parity' | 'volgaps' | 'lasting' | 'analysis' | 'gaps'>('profit');
+  const [tab, setTab] = useState<'profit' | 'best' | 'vols' | 'parity' | 'volgaps' | 'lasting' | 'positions' | 'analysis' | 'gaps'>('profit');
+  // Runs while the dashboard is open, whatever the tab: the position alerts live in this browser only.
+  const positions = usePositionMonitor();
 
   // The hook fetches/subscribes to ONE underlying ('' → the server picks the
   // first configured); it ships only that underlying's rows/signals plus the
@@ -145,6 +149,9 @@ export default function App() {
           <button className={tab === 'parity' ? 'active' : ''} onClick={() => setTab('parity')} title="Conversions / reversals across venues, future-hedged">Parity</button>
           <button className={tab === 'volgaps' ? 'active' : ''} onClick={() => setTab('volgaps')} title="One venue's bids above another's asks on a shared expiry — the 📐 VOL GAP notices, contract by contract">Vol gaps</button>
           <button className={tab === 'lasting' ? 'active' : ''} onClick={() => setTab('lasting')} title="Gaps that stayed open — the ⏳ LASTING GAP notices, labelled by cause">Lasting</button>
+          <button className={tab === 'positions' ? 'active' : ''} onClick={() => setTab('positions')} title="Your hedged pairs on Hypercall and Derive: locked edge, close-now value, liquidation levels">
+            Positions{positions.alerts.length > 0 ? ` ⚠${positions.alerts.length}` : ''}
+          </button>
           <button className={tab === 'analysis' ? 'active' : ''} onClick={() => setTab('analysis')}>Analysis</button>
           <button className={tab === 'gaps' ? 'active' : ''} onClick={() => setTab('gaps')} title="How often and how long gaps lasted">Gaps</button>
         </div>
@@ -214,6 +221,8 @@ export default function App() {
         <VolGapsPanel onSelect={setSelectedPair} />
       ) : tab === 'lasting' ? (
         <LastingPanel onSelect={setSelectedPair} />
+      ) : tab === 'positions' ? (
+        <PositionsPanel monitor={positions} />
       ) : tab === 'gaps' ? (
         <EpisodesPanel />
       ) : (

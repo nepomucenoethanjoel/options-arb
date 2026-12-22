@@ -39,6 +39,9 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
   521 on 2026-12-19, so it backs off 10 min after a failure). Requests are paced at 80% of
   the live public budget from `public/getRateLimits` (100 per 5 s on 2026-12-19; docs say 25), row 114. Derive is the **anchor chain**: its listings define
   the grid that other venues are matched against.
+- **Account read (row 120):** `public/get_subaccounts` (wallet → ids) and `public/margin_watch`
+  (positions, fee-inclusive average prices, headroom, liquidation price) need no key; CORS admits
+  derive.xyz only, so the dashboard's Positions tab reads them through the server relay.
 - **Fees (row 13):** taker $0.50 per order + min(0.03% × notional, 12.5% ×
   premium); maker min(0.01% × notional, 12.5% × premium).
 - **Settlement (row 95, docs):** European, cash in USDC.
