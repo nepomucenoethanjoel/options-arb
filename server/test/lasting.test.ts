@@ -232,3 +232,35 @@ describe('indexDrifted (row 110)', () => {
     expect(indexDrifted(row({ okx: 100, deribit: 100, olive: 90, gate: 100 }), 'gate')).toBe(false);
   });
 });
+
+describe('LastingWatch faster lanes', () => {
+  const maker = (o: Partial<Signal> = {}) => sig({ buyVenue: 'okx', sellVenue: 'hypercall', flags: ['single_maker'], ...o });
+  const book = (o: Partial<Signal> = {}) => sig({ buyVenue: 'okx', sellVenue: 'deribit', flags: [], ...o });
+  const fast = { ...cfg, makerMinMs: 2 * MIN, instantUsdc: 250 };
+
+  it('an RFQ maker run is due after makerMinMs; a book gap still waits minMs', () => {
+    const w = new LastingWatch({ ...fast, instantUsdc: 0 });
+    for (let t = 0; t < 2 * MIN; t += 30_000) expect(w.observe([maker({ pairKey: 'M' }), book({ pairKey: 'B' })], t)).toEqual([]);
+    expect(w.observe([maker({ pairKey: 'M' }), book({ pairKey: 'B' })], 2 * MIN).map((r) => r.pairKey)).toEqual(['M']);
+    for (let t = 2 * MIN + 30_000; t < 5 * MIN; t += 30_000) w.observe([maker({ pairKey: 'M' }), book({ pairKey: 'B' })], t);
+    expect(w.observe([maker({ pairKey: 'M' }), book({ pairKey: 'B' })], 5 * MIN).map((r) => r.pairKey)).toEqual(['M', 'B']);
+  });
+
+  it('a run peaking at instantUsdc is due on its second cycle, never on its first', () => {
+    const w = new LastingWatch(fast);
+    expect(w.observe([book({ totalNetUsdc: 400 })], 0)).toEqual([]);
+    const due = w.observe([book({ totalNetUsdc: 300 })], 15_000);
+    expect(due).toHaveLength(1);
+    expect(due[0]!.peakHonestUsdc).toBe(400);
+    expect(formatIncident(groupIncidents(due)[0]!, 15_000)).toContain('open 15 s');
+  });
+
+  it('below instantUsdc the run waits its normal time; instantUsdc 0 turns the lane off', () => {
+    const below = new LastingWatch(fast);
+    below.observe([book({ totalNetUsdc: 200 })], 0);
+    expect(below.observe([book({ totalNetUsdc: 200 })], 15_000)).toEqual([]);
+    const off = new LastingWatch({ ...fast, instantUsdc: 0 });
+    off.observe([book({ totalNetUsdc: 5000 })], 0);
+    expect(off.observe([book({ totalNetUsdc: 5000 })], 15_000)).toEqual([]);
+  });
+});
