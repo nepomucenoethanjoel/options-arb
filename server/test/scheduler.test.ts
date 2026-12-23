@@ -190,4 +190,44 @@ describe('Orchestrator — extra listed venues', () => {
     expect(sig.flags).toContain('reference_venue');
     expect(sig.flags).not.toContain('thin_book');
   });
+
+  it('a quiet underlying reads fully every 4th cycle and keeps its rows in between (row 123)', async () => {
+    const reads = new Map<string, number>();
+    const derive = {
+      getInstruments: async (u: string) => {
+        reads.set(u, (reads.get(u) ?? 0) + 1);
+        return [{ ...inst('derive', 3000), underlying: u }];
+      },
+      getTickers: async () => [quote('derive', 3000, 0.6)],
+      getHealth: health('derive'),
+    };
+    const olive = {
+      getMarketState: async () => null,
+      getAmmQuote: () => ({ rejected: 'no_olive_state' }),
+      getHealth: health('olive'),
+      getRealtimeHealth: () => null,
+      isVolLive: () => true,
+      getCachedLiquidity: () => null,
+      getCachedCapacity: () => null,
+      onSpot: () => () => {},
+    };
+    const o = new Orchestrator(
+      { pollIntervalMs: 15_000, historyRetentionDays: 3, oliveVolOverrides: {}, oliveRealtimeSpotTriggerPct: 0, underlyings: ['ETH', 'SPY'],
+        deriveMaxExpiries: 0, matchExpiryToleranceDays: 1, matchMaxStrikeRelDist: 0.02, oliveMaxTenorDays: 365, ivSpreadThresholdVols: 3,
+        minBookSize: 1, maxRelBookWidth: 0.5, nearExpiryDays: 1, deriveTakerFeeBps: 3, solanaFeeUsdc: 0.05, capitalBorrowRateApr: 0.08,
+        olivePoolLiquidityUsd: {}, referenceVenues: [], quietPollEvery: 4, quietHoldMs: 60_000, quietWarmupMs: 0,
+        priceAlerts: [{ underlying: 'ETH', op: '>=', level: 9_999 }] } as unknown as AppConfig,
+      derive as never,
+      olive as never,
+      { recordSignals: () => {}, upsertHealth: () => {}, prune: () => {}, recordEpisodes: () => {} } as never,
+    );
+    for (let c = 0; c < 8; c++) {
+      await o.runOnce();
+      expect(o.latest!.rows.filter((r) => r.underlying === 'SPY')).toHaveLength(1);
+    }
+    expect(reads.get('ETH')).toBe(8); // a price-alert underlying always reads
+    expect(reads.get('SPY')).toBe(3); // its first read, then every 4th cycle
+    expect(o.quietUnderlyings()).toEqual(['SPY']);
+  });
 });
+

@@ -38,6 +38,12 @@ function pairsOf(s: Signal, more: PairResult[] = []): PairResult[] {
   ];
 }
 
+/** Whether an underlying's cycle result shows any gap the episode tracker would record (quiet lane, row 123). */
+export function underlyingActive(signals: Signal[], parity: ParitySignal[]): boolean {
+  if (signals.some((s) => pairsOf(s, s.moreRoutes).some((p) => classifyPair(p) != null))) return true;
+  return parity.some((p) => p.netPerUnitUsdc > 0 && !p.flags.some((f) => HEADLINE_BLOCKING_FLAGS.has(f) && f !== 'reference_venue'));
+}
+
 interface OpenEpisode extends EpisodeRecord {
   seenCycle: number;
 }

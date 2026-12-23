@@ -69,6 +69,11 @@ export interface AppConfig {
   olivePoolAlertUsd: number;
   /** One extra venue's whole chain read may take this long before the cycle drops it (VENUE_CHAIN_TIMEOUT_MS). */
   venueChainTimeoutMs: number;
+  /** Slow lane (quietLane.ts, row 123): an underlying with no gap for QUIET_HOLD_MINUTES is read every QUIET_POLL_EVERY-th
+   *  cycle (1 = off), after QUIET_WARMUP_MINUTES from start; PRICE_ALERTS underlyings always read. */
+  quietPollEvery?: number;
+  quietHoldMs?: number;
+  quietWarmupMs?: number;
   /** Venues the user cannot trade (REFERENCE_VENUES): quotes carry reference_venue. */
   referenceVenues: Venue[];
   coincallBaseUrl: string;
@@ -302,6 +307,9 @@ export function loadConfig(): AppConfig {
     extraVenues,
     referenceVenues: list('REFERENCE_VENUES', []).map((v) => v.toLowerCase() as Venue),
     venueChainTimeoutMs: Math.max(2_000, num('VENUE_CHAIN_TIMEOUT_MS', 12_000)),
+    quietPollEvery: Math.max(1, Math.round(num('QUIET_POLL_EVERY', 4))),
+    quietHoldMs: Math.max(0, num('QUIET_HOLD_MINUTES', 30)) * 60_000,
+    quietWarmupMs: Math.max(0, num('QUIET_WARMUP_MINUTES', 5)) * 60_000,
     olivePoolWatch: bool('OLIVE_POOL_WATCH', true),
     olivePoolSweepMs: Math.max(60_000, num('OLIVE_POOL_SWEEP_MS', 10 * 60_000)),
     olivePoolAlertUsd: num('OLIVE_POOL_ALERT_USD', 1_000),

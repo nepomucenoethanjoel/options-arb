@@ -29,7 +29,8 @@ import { withDeadline, yieldToEventLoop } from './util';
 import { LatestChains } from './latestChains';
 import type { Storage } from './storage';
 import type { Alerter } from './alerts';
-import { EpisodeTracker, flickerGapMs } from './episodes';
+import { EpisodeTracker, flickerGapMs, underlyingActive } from './episodes';
+import { QuietLane } from './quietLane';
 import { LastingWatch, formatIncident, groupIncidents, loadLastingState, saveLastingState } from './lastingWatch';
 import { PriceAlertWatcher, formatPriceAlert } from './priceAlerts';
 
@@ -121,13 +122,35 @@ export interface SurfacePayload {
   oliveBounds: { lower: number; upper: number } | null;
 }
 
-interface UnderlyingResult {
+export interface UnderlyingResult {
   underlying: string;
   rows: MatchRow[];
   signals: Signal[];
   parity: ParitySignal[];
   spot: number | null;
   oliveCaveats: string[];
+}
+
+/**
+ * A slow-lane underlying's last result, reused for this cycle (quietLane.ts, row 123). Rows and quotes keep
+ * their own timestamps; the stale check is re-run against `now`, so a reused signal whose leg quote aged past
+ * `staleQuoteMs` is flagged `stale` (non-executable) exactly as a fresh computation would flag it.
+ */
+export function reuseResult(r: UnderlyingResult, now: number, staleQuoteMs: number): UnderlyingResult {
+  const rows = new Map(r.rows.map((row) => [row.pairKey, row]));
+  for (const s of r.signals) {
+    if (s.flags.includes('stale')) continue;
+    const row = rows.get(s.pairKey);
+    const aged = [s.buyVenue, s.sellVenue].some((v) => {
+      if (v == null || VENUE_SPECS[v].quoteKind === 'amm_synthetic') return false;
+      const ts = row?.legs[v]?.quote?.ts;
+      return ts != null && ts < now - staleQuoteMs;
+    });
+    if (!aged) continue;
+    s.flags = [...s.flags, 'stale'];
+    s.isOpportunity = false;
+  }
+  return r;
 }
 
 /** At most one realtime-triggered early cycle per 30 s (Derive rate budget). */
@@ -183,6 +206,9 @@ export class Orchestrator extends EventEmitter {
   readonly episodes: EpisodeTracker;
   readonly lasting: LastingWatch;
   private readonly priceAlerts: PriceAlertWatcher;
+  readonly quietLane: QuietLane;
+  /** Each underlying's last full result: a slow-lane cycle reuses it (quietLane.ts). */
+  private readonly lastResults = new Map<string, UnderlyingResult>();
 
   constructor(
     private readonly cfg: AppConfig,
@@ -210,6 +236,12 @@ export class Orchestrator extends EventEmitter {
     const saved = cfg.lastingStateFile ? loadLastingState(cfg.lastingStateFile) : null;
     if (saved) this.lasting.restore(saved);
     this.priceAlerts = new PriceAlertWatcher(cfg.priceAlerts ?? [], cfg.priceAlertRearmPct ?? 0.01);
+    this.quietLane = new QuietLane(
+      cfg.quietPollEvery ?? 1,
+      cfg.quietHoldMs ?? 30 * 60_000,
+      new Set((cfg.priceAlerts ?? []).map((r) => r.underlying)),
+      Date.now() + (cfg.quietWarmupMs ?? 5 * 60_000),
+    );
     // Static vol pins age — surface when they were set so the UI can nag.
     this.volPinnedAt = Object.keys(cfg.oliveVolOverrides).length > 0 ? Date.now() : null;
   }
@@ -323,13 +355,21 @@ export class Orchestrator extends EventEmitter {
       // Per-underlying work runs concurrently: the Derive rate limiter still
       // serializes Derive calls, but Olive's Solana/Pyth/REST waits overlap
       // with Derive fetches instead of adding to the cycle's tail.
+      const reading = this.quietLane.plan(this.cfg.underlyings, now, (u) => this.lastResults.has(u));
       const results = await Promise.all(
-        this.cfg.underlyings.map((u) =>
-          this.processUnderlying(u, now).catch((err) => {
+        this.cfg.underlyings.map(async (u) => {
+          if (!reading.has(u)) return reuseResult(this.lastResults.get(u)!, now, this.staleQuoteMs());
+          const quiet = this.quietLane.quiet([u], now).length > 0;
+          const r = await this.processUnderlying(u, now, quiet).catch((err) => {
             console.error(`[scheduler] cycle for ${u} failed:`, err);
             return null;
-          }),
-        ),
+          });
+          if (r) {
+            this.lastResults.set(u, r);
+            this.quietLane.observe(u, underlyingActive(r.signals, r.parity), now);
+          } else this.lastResults.delete(u);
+          return r;
+        }),
       );
 
       const allRows: MatchRow[] = [];
@@ -565,7 +605,12 @@ export class Orchestrator extends EventEmitter {
     };
   }
 
-  private async processUnderlying(underlying: string, now: number): Promise<UnderlyingResult> {
+  /** Underlyings in the slow lane now (quietLane.ts) — /api/health `runtime.quietUnderlyings`. */
+  quietUnderlyings(): string[] {
+    return this.quietLane.quiet(this.cfg.underlyings, Date.now());
+  }
+
+  private async processUnderlying(underlying: string, now: number, quiet = false): Promise<UnderlyingResult> {
     const rows: MatchRow[] = [];
     const signals: Signal[] = [];
     const oliveCaveats: string[] = [];
@@ -611,7 +656,8 @@ export class Orchestrator extends EventEmitter {
                 `${v.venue}|${underlying}`,
                 () => withDeadline(getChain(underlying), this.cfg.venueChainTimeoutMs ?? 12_000, `${v.venue} chain ${underlying}`),
                 deriveRead,
-                this.cfg.pollIntervalMs * 2,
+                // A slow-lane underlying was last read `quietPollEvery` cycles ago: that chain may stand in.
+                this.cfg.pollIntervalMs * (quiet ? (this.cfg.quietPollEvery ?? 1) + 1 : 2),
               )
             : Promise.resolve(undefined)
           ).catch((err) => {
