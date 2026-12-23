@@ -211,6 +211,12 @@ export class SqliteStorage implements Storage {
     return out;
   }
 
+  lastEpisodeByUnderlying(sinceTs: number): Array<{ underlying: string; lastTs: number }> {
+    return this.db
+      .prepare('SELECT underlying, MAX(end_ts) AS lastTs FROM episodes INDEXED BY idx_episodes_end WHERE end_ts >= ? GROUP BY underlying')
+      .all(sinceTs) as Array<{ underlying: string; lastTs: number }>;
+  }
+
   readEpisodeBatch(sinceTs: number, after: EpisodeCursor | null, limit: number): EpisodeBatch {
     const stmt = this.db.prepare(after ? EPISODE_BATCH_AFTER_SQL : EPISODE_BATCH_FIRST_SQL);
     const rows = (after

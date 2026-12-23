@@ -212,14 +212,15 @@ describe('Orchestrator — extra listed venues', () => {
       onSpot: () => () => {},
     };
     const o = new Orchestrator(
-      { pollIntervalMs: 15_000, historyRetentionDays: 3, oliveVolOverrides: {}, oliveRealtimeSpotTriggerPct: 0, underlyings: ['ETH', 'SPY'],
+      { pollIntervalMs: 15_000, historyRetentionDays: 3, oliveVolOverrides: {}, oliveRealtimeSpotTriggerPct: 0, underlyings: ['ETH', 'SPY', 'BTC', 'SOL'],
         deriveMaxExpiries: 0, matchExpiryToleranceDays: 1, matchMaxStrikeRelDist: 0.02, oliveMaxTenorDays: 365, ivSpreadThresholdVols: 3,
         minBookSize: 1, maxRelBookWidth: 0.5, nearExpiryDays: 1, deriveTakerFeeBps: 3, solanaFeeUsdc: 0.05, capitalBorrowRateApr: 0.08,
         olivePoolLiquidityUsd: {}, referenceVenues: [], quietPollEvery: 4, quietHoldMs: 60_000, quietWarmupMs: 0,
         priceAlerts: [{ underlying: 'ETH', op: '>=', level: 9_999 }] } as unknown as AppConfig,
       derive as never,
       olive as never,
-      { recordSignals: () => {}, upsertHealth: () => {}, prune: () => {}, recordEpisodes: () => {} } as never,
+      { recordSignals: () => {}, upsertHealth: () => {}, prune: () => {}, recordEpisodes: () => {},
+        lastEpisodeByUnderlying: () => [{ underlying: 'SOL', lastTs: Date.now() - 3_600_000 }, { underlying: 'BTC', lastTs: Date.now() - 30_000 }] } as never,
     );
     for (let c = 0; c < 8; c++) {
       await o.runOnce();
@@ -227,7 +228,9 @@ describe('Orchestrator — extra listed venues', () => {
     }
     expect(reads.get('ETH')).toBe(8); // a price-alert underlying always reads
     expect(reads.get('SPY')).toBe(3); // its first read, then every 4th cycle
-    expect(o.quietUnderlyings()).toEqual(['SPY']);
+    expect(reads.get('BTC')).toBe(8); // a stored gap 30 s before the start holds it in the fast lane
+    expect(reads.get('SOL')).toBe(2); // 1 h before the start, past the 1-min hold: first read, then its staggered turn (cycle 5)
+    expect(o.quietUnderlyings()).toEqual(['SPY', 'SOL']);
   });
 });
 

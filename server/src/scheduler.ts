@@ -238,10 +238,19 @@ export class Orchestrator extends EventEmitter {
     this.priceAlerts = new PriceAlertWatcher(cfg.priceAlerts ?? [], cfg.priceAlertRearmPct ?? 0.01);
     this.quietLane = new QuietLane(
       cfg.quietPollEvery ?? 1,
-      cfg.quietHoldMs ?? 30 * 60_000,
+      cfg.quietHoldMs ?? 24 * 60 * 60_000,
       new Set((cfg.priceAlerts ?? []).map((r) => r.underlying)),
       Date.now() + (cfg.quietWarmupMs ?? 5 * 60_000),
     );
+    if (this.quietLane.enabled) {
+      try {
+        for (const { underlying, lastTs } of storage.lastEpisodeByUnderlying?.(Date.now() - (cfg.quietHoldMs ?? 24 * 60 * 60_000)) ?? []) {
+          this.quietLane.seed(underlying, lastTs);
+        }
+      } catch (err) {
+        console.warn('[scheduler] quiet lane seed failed:', err instanceof Error ? err.message : err);
+      }
+    }
     // Static vol pins age — surface when they were set so the UI can nag.
     this.volPinnedAt = Object.keys(cfg.oliveVolOverrides).length > 0 ? Date.now() : null;
   }

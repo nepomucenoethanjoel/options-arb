@@ -5,6 +5,9 @@
  * and CPU every cycle. A quiet underlying is now read fully every `every`-th cycle, its turns staggered;
  * other cycles reuse its last result. Any gap (an episode tier, `underlyingActive`) keeps it in the fast lane
  * for `holdMs`; underlyings with price alerts, and every underlying during the first `warmupMs`, always read.
+ * The hold is a day, seeded at start from the stored episodes (`seed`): a 30-min hold put BTC, NVDA and ANT
+ * in the slow lane within the hour of the first deploy (2026-12-23 11:10 UTC), in a quiet daytime spell —
+ * BTC's last gap 10:24, ETH's 10:01, only ZEC open — so their next flash would have shown a minute late.
  */
 export class QuietLane {
   private cycle = 0;
@@ -35,9 +38,15 @@ export class QuietLane {
     return read;
   }
 
+  /** A gap seen before this process started (stored episodes): the hold runs from it. */
+  seed(underlying: string, lastActiveTs: number): void {
+    const until = lastActiveTs + this.holdMs;
+    if (until > (this.hotUntil.get(underlying) ?? -Infinity)) this.hotUntil.set(underlying, until);
+  }
+
   /** After a full read: a gap keeps the underlying in the fast lane for `holdMs`. */
   observe(underlying: string, active: boolean, now: number): void {
-    if (active) this.hotUntil.set(underlying, now + this.holdMs);
+    if (active) this.seed(underlying, now);
   }
 
   /** Underlyings currently in the slow lane — /api/health `runtime.quietUnderlyings`. */
