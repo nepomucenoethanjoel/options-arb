@@ -6,7 +6,7 @@ import type {
   Venue,
   VenueHealth,
 } from '@options-arb/shared';
-import { HealthTracker, RateLimiter, fetchWithTimeout } from '../util';
+import { HealthTracker, ListedUnderlyings, RateLimiter, fetchWithTimeout } from '../util';
 
 /**
  * Gate options — public REST v4, no key (verified live from the US host
@@ -26,6 +26,16 @@ import { HealthTracker, RateLimiter, fetchWithTimeout } from '../util';
 
 export const GATE_BASE_URL = 'https://api.gateio.ws/api/v4';
 const CONTRACT_CACHE_TTL_MS = 10 * 60_000;
+/**
+ * Gate lists 8 of the 33 tracked underlyings (2026-12-22); each unlisted one cost a contracts read at start and
+ * every CONTRACT_CACHE_TTL_MS, ~25 of them queued at 20 per 10 s ahead of the listed chains (row 121).
+ */
+const LISTING_TTL_MS = 30 * 60_000;
+/**
+ * Gate's server sometimes takes 5–9.5 s to answer a tickers read (60-s probe from the VPS, 2026-12-22: 36 reads,
+ * p50 0.55 s, p90 2.9 s, max 9.6 s), so 8 s cut off about one read a minute. 11 s stays inside the scheduler's 12-s deadline.
+ */
+const GATE_FETCH_TIMEOUT_MS = 11_000;
 /** App underlying → Gate family where they differ. CL is WTI crude on Gate's own index (row 117). */
 export const GATE_SYMBOLS: Record<string, { symbol: string; flags?: string[] }> = { WTI: { symbol: 'CL', flags: ['wrapper_basis'] } };
 const gateSymbol = (underlying: string): string => GATE_SYMBOLS[underlying]?.symbol ?? underlying;
@@ -93,6 +103,14 @@ export class GateAdapter implements OptionsVenueAdapter {
   // A tenth of the documented 200 req / 10 s per endpoint.
   private readonly limiter = new RateLimiter(100, 10_000, 20);
   private contractCache = new Map<string, { ts: number; list: RawContract[] }>();
+  /** Option underlyings from `/options/underlyings` (`name` BTC_USDT …), as Gate symbols. */
+  private readonly listed = new ListedUnderlyings(async () => {
+    const list = await this.get<{ name?: string }[]>('/options/underlyings');
+    if (!Array.isArray(list)) throw new Error('Gate underlyings: unexpected response');
+    const names = list.flatMap((u) => (typeof u?.name === 'string' && u.name.endsWith('_USDT') ? [u.name.slice(0, -5)] : []));
+    if (names.length === 0) throw new Error('Gate underlyings: none listed'); // a shape change must not silence the venue
+    return names;
+  }, LISTING_TTL_MS);
 
   constructor(private readonly baseUrl: string = GATE_BASE_URL) {}
 
@@ -102,7 +120,7 @@ export class GateAdapter implements OptionsVenueAdapter {
 
   private async get<T>(path: string): Promise<T> {
     await this.limiter.acquire();
-    const res = await fetchWithTimeout(`${this.baseUrl}${path}`, { headers: { Accept: 'application/json' } });
+    const res = await fetchWithTimeout(`${this.baseUrl}${path}`, { headers: { Accept: 'application/json' } }, GATE_FETCH_TIMEOUT_MS);
     // An unlisted underlying (ZEC) answers 400 CONTRACT_NOT_FOUND — an empty chain, not a failure.
     if (res.status === 400) {
       const body = (await res.json().catch(() => null)) as { label?: string } | null;
@@ -123,6 +141,10 @@ export class GateAdapter implements OptionsVenueAdapter {
 
   async getChain(underlying: string): Promise<{ instruments: OptionInstrument[]; quotes: OptionQuote[] }> {
     try {
+      if ((await this.listed.has(gateSymbol(underlying))) === false) {
+        this.health.ok();
+        return { instruments: [], quotes: [] };
+      }
       // Unlisted underlyings have no contracts; their tickers read answers 400 INVALID_PARAM_VALUE.
       const contracts = await this.contracts(underlying);
       if (contracts.length === 0) {

@@ -6,7 +6,7 @@ import type {
   Venue,
   VenueHealth,
 } from '@options-arb/shared';
-import { HealthTracker, RateLimiter, fetchWithTimeout } from '../util';
+import { HealthTracker, ListedUnderlyings, RateLimiter, fetchWithTimeout } from '../util';
 
 /**
  * Coincall options — public REST, no key (verified live 2026-10-28,
@@ -35,6 +35,12 @@ const INSTRUMENT_CACHE_TTL_MS = 10 * 60_000;
 const SNAPSHOT_FRESH_MS = 20_000;
 const SNAPSHOT_ATTEMPTS = 3;
 const SNAPSHOT_MEMORY_MS = 10 * 60_000;
+/**
+ * Coincall lists 9 of the 33 tracked underlyings (2026-12-22). Without the listing, each unlisted one cost an
+ * instruments read at start and every INSTRUMENT_CACHE_TTL_MS; ~24 of them queued at this limiter's 2.5/s pushed
+ * the listed chains past the scheduler's 12-s deadline (bursts of 12–21 failures at each restart). Row 121.
+ */
+const LISTING_TTL_MS = 30 * 60_000;
 const SYMBOL_RE = /^([A-Z0-9]+)USD-(\d{1,2})([A-Z]{3})(\d{2})-([\d.]+)-([CP])$/;
 
 interface RawInstrument {
@@ -135,6 +141,15 @@ export class CoincallAdapter implements OptionsVenueAdapter {
   private instrumentCache = new Map<string, { ts: number; list: OptionInstrument[] }>();
   /** underlying → snapshot fingerprint → when it was first served. */
   private snapshotsSeen = new Map<string, Map<string, number>>();
+  /** Option bases from `/open/public/config/v1` (`data.optionConfig[*].base`). */
+  private readonly listed = new ListedUnderlyings(async () => {
+    const env = await this.get<{ optionConfig?: Record<string, { base?: string }> }>('/open/public/config/v1');
+    const cfg = env.code === 0 ? env.data?.optionConfig : undefined;
+    if (!cfg || typeof cfg !== 'object') throw new Error(`Coincall config: code ${env.code}`);
+    const bases = Object.values(cfg).flatMap((o) => (typeof o?.base === 'string' ? [o.base] : []));
+    if (bases.length === 0) throw new Error('Coincall config: no option bases'); // a shape change must not silence the venue
+    return bases;
+  }, LISTING_TTL_MS);
 
   constructor(private readonly baseUrl: string = COINCALL_BASE_URL) {}
 
@@ -164,6 +179,10 @@ export class CoincallAdapter implements OptionsVenueAdapter {
 
   async getChain(underlying: string): Promise<{ instruments: OptionInstrument[]; quotes: OptionQuote[] }> {
     try {
+      if ((await this.listed.has(underlying)) === false) {
+        this.health.ok();
+        return { instruments: [], quotes: [] };
+      }
       const instruments = await this.getInstruments(underlying);
       if (instruments.length === 0) {
         this.health.ok();
