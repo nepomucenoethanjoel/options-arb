@@ -141,10 +141,20 @@ export class HealthTracker {
  * Rejects once ms pass. The work itself is not cancelled — its own request
  * deadlines end it — but the caller stops waiting for it.
  */
+/** A deadline ran out: named like fetch's own timeout (`AbortSignal.timeout` → DOMException `TimeoutError`). */
+export class DeadlineError extends Error {
+  override name = 'TimeoutError';
+}
+
+/** The work was too slow (a deadline or a fetch timeout), as opposed to answering with an error. */
+export function isTimeout(err: unknown): boolean {
+  return (err as { name?: unknown } | null)?.name === 'TimeoutError';
+}
+
 export function withDeadline<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${what}: no answer within ${ms} ms`)), ms);
+    timer = setTimeout(() => reject(new DeadlineError(`${what}: no answer within ${ms} ms`)), ms);
   });
   return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
 }
