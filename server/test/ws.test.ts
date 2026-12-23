@@ -41,6 +41,7 @@ const signals = [
 
 function stubOrchestrator(): Orchestrator {
   const orch = new EventEmitter() as unknown as Orchestrator;
+  (orch as unknown as { quietUnderlyings: () => string[] }).quietUnderlyings = () => ['SPY'];
   (orch as unknown as { latest: unknown }).latest = {
     ts: 123,
     durationMs: 5,
@@ -380,6 +381,7 @@ describe('/api/health', () => {
     const body = (await app.inject({ url: '/api/health' })).json();
     await app.close();
     expect(body.runtime.cycleStepsMs).toEqual({ underlyings: 9000, persist: 40 });
+    expect(body.runtime.quietUnderlyings).toEqual(['SPY']);
     expect(body.runtime.eventLoopLastMinute).toBeNull();
     expect(body.runtime.rssMb).toBeGreaterThan(0);
     expect(body.runtime.heapUsedMb).toBeGreaterThan(0);

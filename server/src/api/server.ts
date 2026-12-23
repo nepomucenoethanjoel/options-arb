@@ -434,6 +434,7 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
       runtime: {
         eventLoopLastMinute: loopWindow,
         cycleStepsMs: orchestrator.lastCycleSteps,
+        quietUnderlyings: orchestrator.quietUnderlyings(),
         heapUsedMb: Math.round(process.memoryUsage().heapUsed / 1048576),
         rssMb: Math.round(process.memoryUsage.rss() / 1048576),
       },
