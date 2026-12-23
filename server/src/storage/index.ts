@@ -116,6 +116,9 @@ export interface Storage {
    * the VPS. Each page is a complete query, so callers can yield between pages.
    */
   readEpisodeBatch(sinceTs: number, after: EpisodeCursor | null, limit: number): EpisodeBatch;
+  /** Each underlying's latest episode end at or after sinceTs (index range on end_ts, ~50 ms for a day on the VPS):
+   *  seeds the quiet lane's fast-lane holds at start (row 123). */
+  lastEpisodeByUnderlying?(sinceTs: number): Array<{ underlying: string; lastTs: number }>;
   /** Every signal older than olderThanTs, then all freed pages, in one synchronous pass (tests, small tables). */
   prune(olderThanTs: number): void;
   /**

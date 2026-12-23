@@ -123,6 +123,8 @@ describe('episode storage + summary', () => {
       expect(all).toHaveLength(3);
       expect(all[1]).toEqual(e(4, 3, 100_000));
       expect(storage.getEpisodes(150_000)).toHaveLength(1);
+      expect(storage.lastEpisodeByUnderlying(150_000)).toEqual([{ underlying: 'ETH', lastTs: 215_000 }]);
+      expect(storage.lastEpisodeByUnderlying(300_000)).toEqual([]);
       const [row] = summarizeEpisodes(all);
       expect(row).toMatchObject({ tier: 'headline', count: 3, medianCycles: 2, maxCycles: 4, windows: 3, sumWindowPeakUsdc: 4.5 });
       expect(row!.best.peakHonestUsdc).toBe(3);

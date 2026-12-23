@@ -8,6 +8,16 @@ const U = ['BTC', 'SPY', 'QQQ', 'NVDA'];
 const has = () => true;
 
 describe('QuietLane (row 123)', () => {
+  it('a seeded gap from before the start holds the fast lane holdMs past it; a later seed or gap extends it', () => {
+    const q = new QuietLane(4, 86_400_000, new Set(), 0);
+    q.seed('BTC', 1_000);
+    q.seed('BTC', 500); // an older episode does not shorten the hold
+    expect(q.quiet(U, 86_000_000)).not.toContain('BTC');
+    expect(q.quiet(U, 86_401_001)).toContain('BTC');
+    q.observe('BTC', true, 86_401_001);
+    expect(q.quiet(U, 86_401_002)).not.toContain('BTC');
+  });
+
   it('off (every ≤ 1): every underlying reads every cycle', () => {
     const q = new QuietLane(1, 60_000, new Set(), 0);
     for (let c = 0; c < 5; c++) expect([...q.plan(U, 1_000, has)]).toEqual(U);
