@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MatchRow, MatchRowLite, ParitySignal, RfqCandidate, Signal, SignalKpis, Venue, VenueHealthSnapshot } from '@options-arb/shared';
+import type { MatchRow, MatchRowLite, ParitySignal, RfqCandidate, RfqPrint, RfqPrintSummary, Signal, SignalKpis, Venue, VenueHealthSnapshot } from '@options-arb/shared';
 
 export interface OverviewConfig {
   ivSpreadThresholdVols: number;
@@ -208,6 +208,17 @@ export function fetchLasting(): Promise<LastingResponse> {
 
 export function fetchRfqCandidates(underlying: string, size: number): Promise<{ ts: number | null; candidates: RfqCandidate[] }> {
   return getJson(`/api/rfq-candidates?underlying=${encodeURIComponent(underlying)}&size=${encodeURIComponent(String(size))}`);
+}
+
+export interface RfqPrintsResponse {
+  prints: RfqPrint[];
+  summary: RfqPrintSummary[];
+  lastPollAt: number | null;
+  lastError: { derive: string | null; okx: string | null } | string;
+}
+
+export function fetchRfqPrints(underlying: string): Promise<RfqPrintsResponse> {
+  return getJson(`/api/rfq-prints?underlying=${encodeURIComponent(underlying)}`);
 }
 
 export function fetchParity(underlying: string): Promise<{ ts: number | null; parity: ParitySignal[] }> {

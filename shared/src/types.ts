@@ -292,6 +292,41 @@ export interface RfqCandidate {
   access: string;
 }
 
+/** One public RFQ / block fill leg (rfqPrints.ts, row 126). Anonymous: no wallet, account or tx hash is read into it. */
+export interface RfqPrint {
+  venue: 'derive' | 'okx';
+  ts: number;
+  underlying: string;
+  instrumentId: string;
+  /** The app's contract when the last cycle listed this instrument. */
+  pairKey: string | null;
+  /** The requester's (taker's) side. */
+  side: 'buy' | 'sell';
+  /** USD per 1 unit of the underlying (OKX inverse prices × spot when read). */
+  price: number;
+  /** Units of the underlying; null when the contract size is not known. */
+  size: number | null;
+  /** The venue's mark at the fill (Derive only). */
+  mark: number | null;
+  /** (price − mark) / mark: above zero, the requester paid over mark. */
+  vsMark: number | null;
+  /** Legs filled together in that RFQ / block. */
+  legs: number;
+  strategy?: string;
+}
+
+export interface RfqPrintSummary {
+  venue: 'derive' | 'okx';
+  underlying: string;
+  count: number;
+  buys: number;
+  sells: number;
+  /** Median (price − mark) / mark of requester buys / sells; null without marks. */
+  medianBuyVsMark: number | null;
+  medianSellVsMark: number | null;
+  lastTs: number;
+}
+
 export interface PairAlternative {
   buyVenue: Venue;
   sellVenue: Venue;

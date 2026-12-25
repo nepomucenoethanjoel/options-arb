@@ -119,7 +119,8 @@ describe('isTimeout', () => {
     const e = await withDeadline(new Promise(() => {}), 5, 'x').catch((err: unknown) => err);
     expect(isTimeout(e)).toBe(true);
     const signal = AbortSignal.timeout(1); // fetch rejects with this signal's reason
-    await new Promise((r) => setTimeout(r, 10));
+    // Wait for the abort itself: a fixed sleep can win the race against the signal's timer under load.
+    await new Promise((r) => (signal.aborted ? r(null) : signal.addEventListener('abort', r, { once: true })));
     expect(isTimeout(signal.reason)).toBe(true);
     expect(isTimeout(new Error('HTTP 429'))).toBe(false);
     expect(isTimeout(null)).toBe(false);

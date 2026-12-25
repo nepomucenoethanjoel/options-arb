@@ -246,6 +246,8 @@ export class DeriveAdapter implements OptionsVenueAdapter {
 
   private readonly client: DeriveHttpClient;
   private readonly legacy: DeriveHttpClient;
+  /** Same limiter, no health hook: an RFQ-prints read failing says nothing about the chain. */
+  private readonly publicClient: DeriveHttpClient;
   private readonly health = new HealthTracker('derive', 'derive:v3-rest', 90_000);
   private readonly legacyHealth = new HealthTracker('derive', 'derive:legacy-rest', 90_000);
   private readonly bookSource: 'merge' | 'v3' | 'legacy';
@@ -264,7 +266,13 @@ export class DeriveAdapter implements OptionsVenueAdapter {
       this.onClientError(e);
     });
     this.legacy = new DeriveHttpClient(opts.legacyUrl, limiter, (e) => this.legacyHealth.fail(e));
+    this.publicClient = new DeriveHttpClient(opts.baseUrl, limiter);
     this.bookSource = opts.bookSource;
+  }
+
+  /** Latest public option fills for a currency, newest first (rfqPrints.ts, row 126). Carries wallets: parse, never keep raw. */
+  publicTradeHistory(currency: string, pageSize = 100): Promise<unknown> {
+    return this.publicClient.call('public/get_trade_history', { currency, instrument_type: 'option', page_size: pageSize });
   }
 
   getHealth(): VenueHealth {

@@ -194,6 +194,19 @@ export class OkxAdapter implements OptionsVenueAdapter {
     }
   }
 
+  /** Public block-trade tape (rfqPrints.ts, row 126): no counterparties in it. */
+  async rfqPublicTrades(limit = 100): Promise<unknown> {
+    return this.get<unknown>(`/api/v5/rfq/public-trades?limit=${limit}`);
+  }
+
+  /** Coin per contract from the cached listing (ctVal × ctMult); null when the family is not cached. */
+  coinPerContract(instId: string): number | null {
+    const family = instId.split('-').slice(0, 2).join('-');
+    const r = this.instrumentCache.get(family)?.data.data?.find((i) => i.instId === instId);
+    const v = (num(r?.ctVal) ?? 0) * (num(r?.ctMult) ?? 0);
+    return v > 0 ? v : null;
+  }
+
   async getInstruments(underlying: string): Promise<OptionInstrument[]> {
     return (await this.getChain(underlying)).instruments;
   }

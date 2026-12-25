@@ -8,13 +8,14 @@ import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import type WebSocket from 'ws';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { honestTotalNetUsdc, isHeadlineProfitable, isTwoLegExecutable, type Signal, type SignalKpis, type VenueHealthSnapshot } from '@options-arb/shared';
+import { honestTotalNetUsdc, isHeadlineProfitable, isTwoLegExecutable, type RfqPrint, type Signal, type SignalKpis, type VenueHealthSnapshot } from '@options-arb/shared';
 import type { AppConfig } from '../config';
 import { findMakerQuoteHits } from '../alerts';
 import { flickerGapMs, summarizeStoredEpisodes } from '../episodes';
 import type { OlivePoolSnapshot } from '../olivePools';
 import { passesVolGap, type ListingWatchSnapshot } from '../listingWatch';
 import { summarizeCallputFills, type CallputFillRecord } from '../callputRecorder';
+import { summarizeRfqPrints } from '../rfqPrints';
 import type { Orchestrator } from '../scheduler';
 import type { Storage } from '../storage';
 
@@ -29,6 +30,7 @@ export interface ApiDeps {
   callputFills?: { latest(limit?: number): CallputFillRecord[]; lastError: string | null };
   contractWatch?: { snapshot(): { venue: string; values: Record<string, string>; lastPollAt: number | null; lastError: string | null } };
   listingWatch?: { snapshot(): ListingWatchSnapshot };
+  rfqPrints?: { list(underlying?: string | null): RfqPrint[]; lastPollAt: number | null; lastError: { derive: string | null; okx: string | null } };
 }
 
 type RealtimeHealthLike = {
@@ -353,6 +355,18 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
     const size = q.size === undefined ? 10 : Number(q.size);
     if (!(Number.isFinite(size) && size > 0 && size <= 100_000)) return reply.code(400).send({ error: 'size must be a positive number of contracts' });
     return orchestrator.rfqCandidates(underlying, size);
+  });
+
+  app.get('/api/rfq-prints', async (req, reply) => {
+    const q = req.query as { underlying?: string };
+    const underlying = q.underlying ? q.underlying.trim().toUpperCase() : null;
+    if (underlying != null && !cfg.underlyings.includes(underlying)) {
+      return reply.code(400).send({ error: `unknown underlying (configured: ${cfg.underlyings.join(', ')})` });
+    }
+    const src = deps.rfqPrints;
+    if (!src) return { prints: [], summary: [], lastPollAt: null, lastError: 'disabled' };
+    const prints = src.list(underlying);
+    return { prints: prints.slice(0, 200), summary: summarizeRfqPrints(prints), lastPollAt: src.lastPollAt, lastError: src.lastError };
   });
 
   app.get('/api/parity', async (req, reply) => {

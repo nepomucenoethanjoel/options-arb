@@ -130,14 +130,14 @@ generic webhook. `ALERTS_ENABLED=true` turns them on;
 | Best venue | Cheapest place to buy / richest to sell each contract after fees |
 | Vol by venue | Each venue's IV vs the cross-venue median; smile and calendar flags |
 | Parity | Conversions / reversals hedged with Deribit futures (informational) |
-| RFQ | Where a manual RFQ could complete a trade: one leg on another venue's screen, one to request on an RFQ venue, the price the RFQ must beat (as if a maker filled at that venue's mark), and each venue's RFQ minimum and access needs — the app sends nothing (row 125) |
+| RFQ | Where a manual RFQ could complete a trade: one leg on another venue's screen, one to request on an RFQ venue, the price the RFQ must beat (as if a maker filled at that venue's mark), and each venue's RFQ minimum and access needs, next to the public RFQ fills of the last 24 h (Derive with the mark at the fill, OKX blocks) — the app sends nothing (rows 125-126) |
 | Positions | Your hedged pairs on Hypercall and Derive: edge locked at entry, what closing both legs now nets, each venue's liquidation level; alerts in this browser while it is open (wallets stay in the browser, row 120) |
 | Analysis | Smile and term structure |
 | Gaps | How often and how long gaps actually lasted (episodes) |
 
 REST: `/api/overview`, `/api/opportunities`, `/api/pair?pairKey=…`,
 `/api/history`, `/api/surface`, `/api/parity`, `/api/episodes/summary`,
-`/api/olive-pools`, `/api/callput-fills`, `/api/maker-hits`, `/api/lasting`, `/api/contract-watch`, `/api/held-rows?c=…`, `/api/rfq-candidates?underlying=&size=`, `/api/health`; `POST /api/derive-account` relays Derive's public account read for the Positions tab. WebSocket pushes each cycle for the subscribed underlying;
+`/api/olive-pools`, `/api/callput-fills`, `/api/maker-hits`, `/api/lasting`, `/api/contract-watch`, `/api/held-rows?c=…`, `/api/rfq-candidates?underlying=&size=`, `/api/rfq-prints?underlying=`, `/api/health`; `POST /api/derive-account` relays Derive's public account read for the Positions tab. WebSocket pushes each cycle for the subscribed underlying;
 the dashboard polls REST only while the socket is down. REST responses are gzip-compressed (brotli is off: slower on the VPS for ~3% less) and
 WebSocket frames use permessage-deflate. `/api/episodes/summary` serves its last result at once and
 refreshes in the background past 30 s, so only the first request after a restart waits for the scan.
@@ -172,6 +172,7 @@ All settings are environment variables — the full list with comments is in
 | `CAPITAL_BASIS` | What the charge is on: `margin` (long premium + short initial margin, default) or `collateral` |
 | `HYPERCALL_FEE_BPS` | Hypercall fee, bp of notional (0 while waived; published 6.5) |
 | `CALLPUT_EXECUTION_FEE_ETH` / `CALLPUT_RECORDER` / `CALLPUT_RPC_URL` | Callput keeper fee, fill recorder, Base RPC |
+| `RFQ_PRINTS` | Public RFQ / block fills (Derive, OKX) on the RFQ tab, read once a minute (default on) |
 | `ALERTS_ENABLED`, `DISCORD_WEBHOOK_URL`, `ALERT_*`, `MAKER_ALERT_*` | Alerts (above) |
 
 ## Operations
