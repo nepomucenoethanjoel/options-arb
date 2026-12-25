@@ -114,6 +114,48 @@ export const VENUE_SPECS: Record<Venue, VenueSpec> = {
   },
 };
 
+/**
+ * A venue's RFQ / block facility, for the manual-RFQ helper only (rfqCandidates.ts, rows 124-125): the app
+ * never sends an RFQ (no keys). Minimums are per leg, in contracts of the venue's own size; null = not stated.
+ */
+export interface RfqSpec {
+  minContracts(underlying: string): number | null;
+  /** Minimum absolute notional per RFQ, USD (OKX). */
+  minNotionalUsd?: number;
+  /** 'zero': the venue's docs charge RFQ takers nothing; 'book': the book fee model stands in (conservative). */
+  takerFee: 'zero' | 'book';
+  /** What the owner's account needs before it can request. */
+  access: string;
+}
+
+export const RFQ_SPECS: Partial<Record<Venue, RfqSpec>> = {
+  // docs RFQ v2 (2026-12-25): legs 1-10, no size floor stated; option taker fee 0% (venue-rules/fees).
+  hypercall: { minContracts: () => null, takerFee: 'zero', access: 'RFQ v2: listed accounts during the rollout' },
+  // docs rfq-create: quantity ≥ the largest leg's minimum block size (BTC 0.001, ETH 0.1, HYPE 1); fees page: RFQ takers 0%.
+  paradex: {
+    minContracts: (u) => ({ BTC: 0.001, ETH: 0.1, HYPE: 1 } as Record<string, number>)[u] ?? null,
+    takerFee: 'zero',
+    access: 'enable RFQ on the account first',
+  },
+  // docs trading/rfq: each leg ≥ 100 × the instrument's minimum_amount (live 2026-12-25: BTC 0.01, ETH 0.1, NVDA/ANT/ZEC 1).
+  // RFQ fills pay the taker notional rate plus a $0.5 base per trade: the book model (+$0.5 per order) stands in.
+  derive: {
+    minContracts: (u) => 100 * (u === 'BTC' ? 0.01 : u === 'ETH' ? 0.1 : 1),
+    takerFee: 'book',
+    access: 'session key with trade:rfq for the asset',
+  },
+  // help "Building RFQs": absolute notional ≥ US$1,000 (one regional page says US$10,000); ≤ 15 legs.
+  okx: { minContracts: () => null, minNotionalUsd: 1_000, takerFee: 'book', access: 'block trading on the account' },
+  // Block RFQ: options blocks ≥ 25 BTC / 250 ETH (help-centre figures via search; the page refuses automated reads).
+  deribit: {
+    minContracts: (u) => (u === 'BTC' ? 25 : u === 'ETH' ? 250 : null),
+    takerFee: 'book',
+    access: 'API key with block_rfq scope',
+  },
+  // API docs list block-trade request endpoints; no minimum stated.
+  coincall: { minContracts: () => null, takerFee: 'book', access: 'block-trade access on the account' },
+};
+
 /** Fixed venue order: deterministic pair enumeration and display. */
 /** A venue's settlement averaging window for one underlying, hours. */
 export function settlementWindowHours(venue: Venue, underlying: string): number {

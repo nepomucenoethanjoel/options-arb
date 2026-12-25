@@ -232,5 +232,32 @@ describe('Orchestrator — extra listed venues', () => {
     expect(reads.get('SOL')).toBe(2); // 1 h before the start, past the 1-min hold: first read, then its staggered turn (cycle 5)
     expect(o.quietUnderlyings()).toEqual(['SPY', 'SOL']);
   });
+
+  it('RFQ candidates are computed on request from the last cycle and cached for it (row 125)', async () => {
+    const derive = {
+      getInstruments: async () => [inst('derive', 3000)],
+      getTickers: async () => [quote('derive', 3000, 0.6)],
+      getHealth: health('derive'),
+    };
+    const olive = {
+      getMarketState: async () => null, getAmmQuote: () => ({ rejected: 'no_olive_state' }), getHealth: health('olive'), getRealtimeHealth: () => null,
+      isVolLive: () => true, getCachedLiquidity: () => null, getCachedCapacity: () => null, onSpot: () => () => {},
+    };
+    const o = new Orchestrator(
+      { pollIntervalMs: 15_000, historyRetentionDays: 3, oliveVolOverrides: {}, oliveRealtimeSpotTriggerPct: 0, underlyings: ['ETH'],
+        deriveMaxExpiries: 0, matchExpiryToleranceDays: 1, matchMaxStrikeRelDist: 0.02, oliveMaxTenorDays: 365, ivSpreadThresholdVols: 3,
+        minBookSize: 1, maxRelBookWidth: 0.5, nearExpiryDays: 1, deriveTakerFeeBps: 3, solanaFeeUsdc: 0.05, capitalBorrowRateApr: 0.08,
+        olivePoolLiquidityUsd: {}, referenceVenues: [] } as unknown as AppConfig,
+      derive as never,
+      olive as never,
+      { recordSignals: () => {}, upsertHealth: () => {}, prune: () => {}, recordEpisodes: () => {} } as never,
+    );
+    expect(o.rfqCandidates(null, 10)).toEqual({ ts: null, candidates: [] });
+    await o.runOnce();
+    const a = o.rfqCandidates('ETH', 10);
+    expect(a.ts).toBe(o.latest!.ts);
+    expect(o.rfqCandidates('ETH', 10).candidates).toBe(a.candidates); // same cycle: the cached list
+    expect(o.rfqCandidates('ETH', 20).candidates).not.toBe(a.candidates);
+  });
 });
 

@@ -263,6 +263,20 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
   assumed), SOL/HYPE specs and rate limits undocumented. Liquidity: one maker,
   ~1.6 BTC a side near the money.
 
+## RFQ facilities (manual-RFQ helper, rows 124-125)
+
+The app never sends an RFQ (no keys); the RFQ tab only says what price one would have to beat. Read 2026-12-25:
+
+| Venue | Options RFQ minimum | RFQ taker fee | Access | Evidence |
+|---|---|---|---|---|
+| Hypercall | none stated; 1-10 legs; v1 quotes firm 30 s, all-or-nothing | 0% | RFQ v2: listed accounts during rollout | docs RFQ v2, venue-rules/fees |
+| Paradex | ≥ the largest leg's block minimum: BTC 0.001, ETH 0.1, HYPE 1 (others not stated); ≤ 25 legs | 0% (makers pay the maker fee) | enable RFQ on the account (`/account/paradigm/enable`) | docs rfq-create, trading-fees |
+| Derive | each leg ≥ 100 × `minimum_amount` (live: BTC 0.01, ETH 0.1, NVDA/ANT/ZEC 1 → 1 / 10 / 100); RFQ open 30 min by default | taker notional rate on both sides + $0.5 base per trade | session key with `trade:rfq:<asset>` | docs trading/rfq, reference/fees, live `get_all_instruments` |
+| OKX | absolute notional ≥ US$1,000 (one regional page: US$10,000); ≤ 15 legs, ≤ 100 named counterparties | not stated | block trading on the account | help "Building RFQs", "Block trading basics" |
+| Deribit | options blocks ≥ 25 BTC / 250 ETH | not read | API key with `block_rfq` scope; anonymous needs ≥ 5 makers | help-centre figures via search (the page refuses automated reads); API create_block_rfq |
+| Coincall | not stated; block-trade request endpoints exist | not stated | block-trade access | API docs; its "public" RFQ-trades endpoint answers `token auth fail` |
+| Gate, Aevo | no options RFQ found (Gate: OTC spot quotes only; Aevo's OTC product discontinued) | | | |
+
 ## Not integrated
 
 - **Panoptic:** perpetual options (streaming premium, no expiry) — their
