@@ -246,6 +246,52 @@ export interface BestVenueQuote {
 }
 
 /** A runner-up venue pair for the same contract (compact). */
+/**
+ * A contract where a manual RFQ on one venue could complete a trade against a screen leg on another
+ * (rfqCandidates.ts, row 125). Priced as if a maker filled at the RFQ venue's mark: never a quote,
+ * never in a total or alert.
+ */
+export interface RfqCandidate {
+  pairKey: string;
+  underlying: string;
+  expiryDate: string;
+  expiryTs: number;
+  strike: number;
+  kind: OptionKind;
+  rfqVenue: Venue;
+  /** The side the owner would take on the RFQ venue. */
+  rfqSide: 'buy' | 'sell';
+  screenVenue: Venue;
+  /** The screen touch the other leg trades at (sell: bid, buy: ask) and after its per-contract fee. */
+  screenPrice: number;
+  screenEff: number;
+  screenSize: number | null;
+  rfqBid: number | null;
+  rfqAsk: number | null;
+  rfqMark: number;
+  /** The RFQ venue's own touch size on the owner's side, when it has a book. */
+  rfqBookSize: number | null;
+  /** Worst RFQ price that still clears after both fees and the capital drag (buy: most to pay; sell: least to take). */
+  priceToBeat: number;
+  /** How far the price to beat sits from the RFQ venue's mark in the owner's favour's direction (≥ 0: a fill at mark clears). */
+  roomVsMarkUsdc: number;
+  /** Net per contract if the maker fills at mark, after fees and capital drag. */
+  netAtMarkUsdc: number;
+  /** min(requested size, screen touch size). */
+  tradeSize: number;
+  /** netAtMark × tradeSize less both venues' per-order fees. */
+  totalNetAtMarkUsdc: number;
+  /** Capital the pair ties up per contract (the drag's base). */
+  capitalUsdc: number;
+  minContracts: number | null;
+  minNotionalUsd: number | null;
+  /** tradeSize meets the RFQ venue's minimum; null when the venue states none. */
+  meetsMinimum: boolean | null;
+  /** price: the RFQ venue's screen price does not clear; size: it clears but for less than the screen leg's size. */
+  reason: 'price' | 'size';
+  access: string;
+}
+
 export interface PairAlternative {
   buyVenue: Venue;
   sellVenue: Venue;

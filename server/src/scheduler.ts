@@ -10,6 +10,7 @@ import {
   type OptionInstrument,
   type OptionQuote,
   type ParitySignal,
+  type RfqCandidate,
   type Signal,
   type Venue,
   type VenueHealthSnapshot,
@@ -31,6 +32,7 @@ import type { Storage } from './storage';
 import type { Alerter } from './alerts';
 import { EpisodeTracker, flickerGapMs, underlyingActive } from './episodes';
 import { QuietLane } from './quietLane';
+import { findRfqCandidates } from './rfqCandidates';
 import { LastingWatch, formatIncident, groupIncidents, loadLastingState, saveLastingState } from './lastingWatch';
 import { PriceAlertWatcher, formatPriceAlert } from './priceAlerts';
 
@@ -612,6 +614,31 @@ export class Orchestrator extends EventEmitter {
       callputExecutionFeeUsdc: ethUsd != null && ethUsd > 0 ? this.cfg.callputExecutionFeeEth * ethUsd : undefined,
       hypercallFeeBps: this.cfg.hypercallFeeBps,
     };
+  }
+
+  private rfqCache: { ts: number; key: string; out: RfqCandidate[] }[] = [];
+
+  /** Manual-RFQ candidates (rfqCandidates.ts, row 125) on the last cycle's rows: computed on request, cached per cycle. */
+  rfqCandidates(underlying: string | null, size: number): { ts: number | null; candidates: RfqCandidate[] } {
+    const ts = this.latest?.ts ?? null;
+    if (ts == null) return { ts, candidates: [] };
+    const key = `${underlying ?? '*'}|${size}`;
+    this.rfqCache = this.rfqCache.filter((c) => c.ts === ts);
+    const hit = this.rfqCache.find((c) => c.key === key);
+    if (hit) return { ts, candidates: hit.out };
+    const rows = [...this.fullRows.values()].filter((r) => underlying == null || r.underlying === underlying);
+    const out = findRfqCandidates(rows, {
+      fees: feeModels(this.feeConfig()),
+      spots: this.latest?.spots ?? {},
+      now: Date.now(),
+      staleQuoteMs: this.staleQuoteMs(),
+      capitalBorrowRateApr: this.cfg.capitalBorrowRateApr,
+      capitalBasis: this.cfg.capitalBasis ?? 'margin',
+      size,
+    });
+    this.rfqCache.push({ ts, key, out });
+    if (this.rfqCache.length > 20) this.rfqCache.shift();
+    return { ts, candidates: out };
   }
 
   /** Underlyings in the slow lane now (quietLane.ts) — /api/health `runtime.quietUnderlyings`. */

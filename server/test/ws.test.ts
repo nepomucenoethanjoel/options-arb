@@ -388,6 +388,28 @@ describe('/api/health', () => {
   });
 });
 
+describe('/api/rfq-candidates (row 125)', () => {
+  it('passes the underlying and size through, defaults the size to 10, and refuses a bad size or an unknown underlying', async () => {
+    const orch = stubOrchestrator();
+    const calls: Array<[string | null, number]> = [];
+    (orch as unknown as { rfqCandidates: (u: string | null, n: number) => unknown }).rfqCandidates = (u, n) => {
+      calls.push([u, n]);
+      return { ts: 123, candidates: [] };
+    };
+    const app = await buildServer({ cfg, orchestrator: orch, storage });
+    try {
+      expect((await app.inject({ url: '/api/rfq-candidates?underlying=sol&size=250' })).json()).toEqual({ ts: 123, candidates: [] });
+      await app.inject({ url: '/api/rfq-candidates' });
+      expect(calls).toEqual([['SOL', 250], [null, 10]]);
+      expect((await app.inject({ url: '/api/rfq-candidates?size=-1' })).statusCode).toBe(400);
+      expect((await app.inject({ url: '/api/rfq-candidates?size=abc' })).statusCode).toBe(400);
+      expect((await app.inject({ url: '/api/rfq-candidates?underlying=NOPE' })).statusCode).toBe(400);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 describe('compression', () => {
   // A BTC overview is ~3 MB of JSON; the dashboard used to fetch it uncompressed.
   it('gzips a large /api/overview for a client that accepts it, and leaves it plain otherwise', async () => {

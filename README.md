@@ -130,13 +130,14 @@ generic webhook. `ALERTS_ENABLED=true` turns them on;
 | Best venue | Cheapest place to buy / richest to sell each contract after fees |
 | Vol by venue | Each venue's IV vs the cross-venue median; smile and calendar flags |
 | Parity | Conversions / reversals hedged with Deribit futures (informational) |
+| RFQ | Where a manual RFQ could complete a trade: one leg on another venue's screen, one to request on an RFQ venue, the price the RFQ must beat (as if a maker filled at that venue's mark), and each venue's RFQ minimum and access needs — the app sends nothing (row 125) |
 | Positions | Your hedged pairs on Hypercall and Derive: edge locked at entry, what closing both legs now nets, each venue's liquidation level; alerts in this browser while it is open (wallets stay in the browser, row 120) |
 | Analysis | Smile and term structure |
 | Gaps | How often and how long gaps actually lasted (episodes) |
 
 REST: `/api/overview`, `/api/opportunities`, `/api/pair?pairKey=…`,
 `/api/history`, `/api/surface`, `/api/parity`, `/api/episodes/summary`,
-`/api/olive-pools`, `/api/callput-fills`, `/api/maker-hits`, `/api/lasting`, `/api/contract-watch`, `/api/held-rows?c=…`, `/api/health`; `POST /api/derive-account` relays Derive's public account read for the Positions tab. WebSocket pushes each cycle for the subscribed underlying;
+`/api/olive-pools`, `/api/callput-fills`, `/api/maker-hits`, `/api/lasting`, `/api/contract-watch`, `/api/held-rows?c=…`, `/api/rfq-candidates?underlying=&size=`, `/api/health`; `POST /api/derive-account` relays Derive's public account read for the Positions tab. WebSocket pushes each cycle for the subscribed underlying;
 the dashboard polls REST only while the socket is down. REST responses are gzip-compressed (brotli is off: slower on the VPS for ~3% less) and
 WebSocket frames use permessage-deflate. `/api/episodes/summary` serves its last result at once and
 refreshes in the background past 30 s, so only the first request after a restart waits for the scan.

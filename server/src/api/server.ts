@@ -343,6 +343,18 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
     return { ts: orchestrator.latest?.ts ?? null, rows };
   });
 
+  // Manual-RFQ helper (row 125): computed on request from the last cycle, never pushed or persisted.
+  app.get('/api/rfq-candidates', async (req, reply) => {
+    const q = req.query as { underlying?: string; size?: string };
+    const underlying = q.underlying ? q.underlying.trim().toUpperCase() : null;
+    if (underlying != null && !cfg.underlyings.includes(underlying)) {
+      return reply.code(400).send({ error: `unknown underlying (configured: ${cfg.underlyings.join(', ')})` });
+    }
+    const size = q.size === undefined ? 10 : Number(q.size);
+    if (!(Number.isFinite(size) && size > 0 && size <= 100_000)) return reply.code(400).send({ error: 'size must be a positive number of contracts' });
+    return orchestrator.rfqCandidates(underlying, size);
+  });
+
   app.get('/api/parity', async (req, reply) => {
     const q = req.query as { underlying?: string };
     const underlying = (q.underlying ?? '').trim().toUpperCase();
