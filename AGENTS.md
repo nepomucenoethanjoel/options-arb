@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 591 tests (incl. a golden
+1. **The verification stack is load-bearing.** 603 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -120,10 +120,12 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
   `sellEff`/`buyEff`, alerts), `web/src/deriveAccount.ts` reads Derive's public `margin_watch` through the server's
   `POST /api/derive-account` relay (Derive's CORS admits derive.xyz only; wallet in the body, never stored or logged),
   `/api/held-rows` serves the held contracts' lite rows. Alerts are browser notifications while the page is open — nothing server-side.
-- RFQ tab (rows 124-125): `server/src/rfqCandidates.ts` pairs a leg to RFQ on an `RFQ_SPECS` venue (`shared/src/venueSpecs.ts`:
+- RFQ tab (rows 124-126): `server/src/rfqCandidates.ts` pairs a leg to RFQ on an `RFQ_SPECS` venue (`shared/src/venueSpecs.ts`:
   minimum, RFQ taker fee, access) with a leg on another venue's screen (`effectivePrices`), priced as if the maker filled at the RFQ
   venue's mark, capital drag as the engine; `/api/rfq-candidates` computes on request from the last cycle (cached per cycle).
-  The app never sends an RFQ; nothing here reaches a total, episode, lasting run or alert.
+  `server/src/rfqPrints.ts` reads public RFQ fills once a minute (Derive `get_trade_history` taker rows with an `rfq_id`, mark at the
+  fill; OKX `rfq/public-trades` blocks) into memory, 24 h, ≤ 2000 → `/api/rfq-prints`, the tab's "Fills vs mark". Derive rows carry
+  wallets: the parser copies named price fields only. The app never sends an RFQ; nothing here reaches a total, episode, lasting run or alert.
 - `server/src/priceAlerts.ts` — `PRICE_ALERTS` level notices on each cycle's spot (owner's position levels); informational, through `Alerter.notify`.
 - `server/src/olivePools.ts` — sweeps every Olive market for free pool capacity → `/api/olive-pools`, alerts when a hedgeable untracked pool is funded.
 - `server/src/callputRecorder.ts` — records every Callput request/fill on Base with the feed's leg quotes at request time → `DATA_DIR/callput-fills.jsonl`, `/api/callput-fills` (row 88). Informational, like the pool watcher.

@@ -12,6 +12,7 @@ import { ParadexAdapter } from './adapters/paradex';
 import { AevoAdapter } from './adapters/aevo';
 import { OlivePoolWatcher } from './olivePools';
 import { CallputRecorder } from './callputRecorder';
+import { RfqPrints } from './rfqPrints';
 import { OliveAdapter } from './adapters/olive';
 import { OliveRealtimeClient } from './adapters/olive/realtime';
 import { SqliteStorage } from './storage/sqlite';
@@ -90,7 +91,17 @@ async function main(): Promise<void> {
   const contractWatch = cfg.contractWatch
     ? new ContractWatcher({ venue: 'Hypercall', rpcUrl: cfg.hyperEvmRpcUrl, checks: hypercallChecks(cfg.contractWatchSafeNonce), stateFile: join(cfg.dataDir, 'contract-watch-hypercall.json'), intervalMs: cfg.contractWatchMs, notify: (t) => alerter.notify(t) })
     : null;
-  const app = await buildServer({ cfg, orchestrator, storage, olive, olivePools: olivePools ?? undefined, callputFills: callputFills ?? undefined, contractWatch: contractWatch ?? undefined, listingWatch: listingWatch ?? undefined });
+  const okxAdapter = extraVenues.find((a): a is OkxAdapter => a instanceof OkxAdapter);
+  const rfqPrints = cfg.rfqPrints
+    ? new RfqPrints({
+        derive,
+        okx: okxAdapter,
+        deriveUnderlyings: () => orchestrator.venueUnderlyings('derive'),
+        spots: () => orchestrator.latest?.spots ?? {},
+        pairKeyFor: (venue, id) => orchestrator.pairKeyFor(venue, id),
+      })
+    : null;
+  const app = await buildServer({ cfg, orchestrator, storage, olive, olivePools: olivePools ?? undefined, callputFills: callputFills ?? undefined, contractWatch: contractWatch ?? undefined, listingWatch: listingWatch ?? undefined, rfqPrints: rfqPrints ?? undefined });
 
   await app.listen({ port: cfg.port, host: cfg.host });
   console.log(`[options-arb] API + WS listening on http://${cfg.host}:${cfg.port}`);
@@ -105,6 +116,7 @@ async function main(): Promise<void> {
   callputFills?.start();
   contractWatch?.start();
   listingWatch?.start();
+  rfqPrints?.start();
   if (oliveRealtime) {
     console.log(
       `[options-arb] olive realtime stream on (${cfg.oliveRealtimeUrl}), early re-price trigger ${cfg.oliveRealtimeSpotTriggerPct}%`,
@@ -132,6 +144,7 @@ async function main(): Promise<void> {
     callputFills?.stop();
     contractWatch?.stop();
     listingWatch?.stop();
+    rfqPrints?.stop();
     try {
       await app.close();
     } catch {

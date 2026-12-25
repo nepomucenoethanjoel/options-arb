@@ -410,6 +410,32 @@ describe('/api/rfq-candidates (row 125)', () => {
   });
 });
 
+describe('/api/rfq-prints (row 126)', () => {
+  it('filters by underlying, summarises, and says when the feed is off', async () => {
+    const base = { venue: 'derive' as const, instrumentId: 'x', pairKey: null, price: 1, size: 1, mark: 1, legs: 1 };
+    const prints = [
+      { ...base, underlying: 'SOL', ts: 2, side: 'buy' as const, vsMark: 0.05 },
+      { ...base, underlying: 'SOL', ts: 1, side: 'sell' as const, vsMark: -0.02 },
+    ];
+    const seen: Array<string | null | undefined> = [];
+    const rfqPrints = { list: (u?: string | null) => (seen.push(u), prints), lastPollAt: 9, lastError: { derive: null, okx: 'HTTP 429' } };
+    const app = await buildServer({ cfg, orchestrator: stubOrchestrator(), storage, rfqPrints });
+    const off = await buildServer({ cfg, orchestrator: stubOrchestrator(), storage });
+    try {
+      const body = (await app.inject({ url: '/api/rfq-prints?underlying=sol' })).json();
+      expect(seen).toEqual(['SOL']);
+      expect(body.prints).toHaveLength(2);
+      expect(body.summary).toEqual([{ venue: 'derive', underlying: 'SOL', count: 2, buys: 1, sells: 1, medianBuyVsMark: 0.05, medianSellVsMark: -0.02, lastTs: 2 }]);
+      expect(body.lastError).toEqual({ derive: null, okx: 'HTTP 429' });
+      expect((await app.inject({ url: '/api/rfq-prints?underlying=NOPE' })).statusCode).toBe(400);
+      expect((await off.inject({ url: '/api/rfq-prints' })).json()).toEqual({ prints: [], summary: [], lastPollAt: null, lastError: 'disabled' });
+    } finally {
+      await app.close();
+      await off.close();
+    }
+  });
+});
+
 describe('compression', () => {
   // A BTC overview is ~3 MB of JSON; the dashboard used to fetch it uncompressed.
   it('gzips a large /api/overview for a client that accepts it, and leaves it plain otherwise', async () => {

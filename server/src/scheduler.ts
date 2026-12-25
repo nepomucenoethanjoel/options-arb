@@ -641,6 +641,36 @@ export class Orchestrator extends EventEmitter {
     return { ts, candidates: out };
   }
 
+  private legIndex: { ts: number; byLeg: Map<string, string>; byVenue: Map<Venue, Set<string>> } | null = null;
+
+  private legs(): { byLeg: Map<string, string>; byVenue: Map<Venue, Set<string>> } {
+    const ts = this.latest?.ts ?? -1;
+    if (this.legIndex?.ts === ts) return this.legIndex;
+    const byLeg = new Map<string, string>();
+    const byVenue = new Map<Venue, Set<string>>();
+    for (const r of this.fullRows.values()) {
+      for (const [v, leg] of Object.entries(r.legs) as [Venue, MatchRow['legs'][Venue]][]) {
+        if (!leg?.instrumentId || leg.strikeOffset || leg.expiryOffsetDays) continue;
+        byLeg.set(`${v}|${leg.instrumentId}`, r.pairKey);
+        let set = byVenue.get(v);
+        if (!set) byVenue.set(v, (set = new Set()));
+        set.add(r.underlying);
+      }
+    }
+    this.legIndex = { ts, byLeg, byVenue };
+    return this.legIndex;
+  }
+
+  /** The contract a venue instrument was matched to in the last cycle (rfqPrints.ts). */
+  pairKeyFor(venue: Venue, instrumentId: string): string | null {
+    return this.legs().byLeg.get(`${venue}|${instrumentId}`) ?? null;
+  }
+
+  /** Underlyings with a leg on the venue in the last cycle. */
+  venueUnderlyings(venue: Venue): string[] {
+    return [...(this.legs().byVenue.get(venue) ?? [])];
+  }
+
   /** Underlyings in the slow lane now (quietLane.ts) — /api/health `runtime.quietUnderlyings`. */
   quietUnderlyings(): string[] {
     return this.quietLane.quiet(this.cfg.underlyings, Date.now());

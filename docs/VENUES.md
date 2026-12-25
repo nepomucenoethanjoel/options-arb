@@ -277,6 +277,13 @@ The app never sends an RFQ (no keys); the RFQ tab only says what price one would
 | Coincall | not stated; block-trade request endpoints exist | not stated | block-trade access | API docs; its "public" RFQ-trades endpoint answers `token auth fail` |
 | Gate, Aevo | no options RFQ found (Gate: OTC spot quotes only; Aevo's OTC product discontinued) | | | |
 
+Public RFQ fills (row 126, read once a minute): Derive `public/get_trade_history` lists every option fill twice (maker and
+taker rows, same `trade_id`); RFQ fills carry an `rfq_id`, the taker row is the requester's side, and each row has the mark
+and index at the fill — plus the wallet, subaccount and tx hash, which the app never keeps. A page of 100 covered 1.7 h of BTC
+on 2026-12-25. OKX `GET /api/v5/rfq/public-trades` lists blocks (legs with instId, side, sz in contracts, px; `inverse`
+families price in coin) — 100 blocks covered 22 h; no mark. First local read: Derive requester buys filled a median +0.7% over
+mark on BTC, +11% on ETH, +13% on NVDA (weekend, thin); sells near mark.
+
 ## Not integrated
 
 - **Panoptic:** perpetual options (streaming premium, no expiry) — their

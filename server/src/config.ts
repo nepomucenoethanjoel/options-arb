@@ -82,6 +82,8 @@ export interface AppConfig {
   callputMinIntervalMs: number;
   /** Callput request/fill recorder (callputRecorder.ts, row 88): on by default when Callput is a venue. */
   callputRecorder: boolean;
+  /** Public RFQ / block fills from Derive and OKX (rfqPrints.ts, row 126), in memory. */
+  rfqPrints: boolean;
   /** Hypercall contract admin-change watcher (contractWatch.ts, row 103). */
   contractWatch: boolean;
   contractWatchMs: number;
@@ -323,6 +325,7 @@ export function loadConfig(): AppConfig {
     callputMinIntervalMs: Math.max(15_000, num('CALLPUT_MIN_INTERVAL_MS', 60_000)),
     callputFeedUrl: str('CALLPUT_FEED_URL', 'https://app.callput.app/snapshots/base/market-data.json'),
     callputRecorder: bool('CALLPUT_RECORDER', extraVenues.includes('callput')),
+    rfqPrints: bool('RFQ_PRINTS', true),
     contractWatch: bool('CONTRACT_WATCH', extraVenues.includes('hypercall')),
     contractWatchMs: num('CONTRACT_WATCH_MS', 120000),
     contractWatchSafeNonce: bool('CONTRACT_WATCH_SAFE_NONCE', true),
