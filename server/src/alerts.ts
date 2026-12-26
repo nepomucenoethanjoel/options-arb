@@ -4,6 +4,9 @@ import {
   honestClipSize,
   honestTotalNetUsdc,
   isTwoLegExecutable,
+  orderFeesUsdc,
+  payPerThousand,
+  signalCashFit,
   yearsBetween,
   type MatchRow,
   type OptionQuote,
@@ -30,7 +33,8 @@ import { fetchWithTimeout } from './util';
  * threshold. Deduped per pair with a cooldown so a persistently crossed pair
  * doesn't spam. Disabled by default.
  *
- * Delivery: ONE message per cycle, best honest total first, packed up to the
+ * Delivery: ONE message per cycle, best pay per $1,000 of capital first (honest total
+ * where the capital is unknown), packed up to the
  * transport's length limit; pairs that don't fit stay due for the next cycle.
  * Per-pair concurrent posts (~50 per cycle on a busy book) blew through
  * Discord's ~5 posts / 2 s webhook limit — 22k HTTP 429s/day on 2026-10-30 —
@@ -86,7 +90,8 @@ export class Alerter {
       due.push({ s, honest });
     }
     if (due.length === 0) return;
-    due.sort((a, b) => b.honest - a.honest);
+    const pays = new Map(due.map((d) => [d, signalCashFit(d.s, 1000)?.totalUsdc ?? -Infinity]));
+    due.sort((a, b) => pays.get(b)! - pays.get(a)! || b.honest - a.honest);
 
     // The first block always goes, however long; later ones only while the
     // message (plus the multi-pair header) stays under the transport limit.
@@ -270,6 +275,11 @@ async function retryAfterMs(res: Response): Promise<number | null> {
   return typeof s === 'number' && s > 0 ? s * 1000 : null;
 }
 
+/** " · $X per $1,000": net profit on $1,000 of capital, or on the whole clip when it needs less. */
+function per1000Note(pays: number | null | undefined): string {
+  return pays != null ? ` · $${pays.toFixed(2)} per $1,000` : '';
+}
+
 function formatSignal(s: Signal): string {
   const expectedNote =
     s.expectedTotalNetUsdc != null && s.expectedTotalNetUsdc < (s.totalNetUsdc ?? 0)
@@ -278,7 +288,7 @@ function formatSignal(s: Signal): string {
   return [
     `🎯 ${s.pairKey} — buy ${s.buyVenue} · sell ${s.sellVenue}`,
     `spread ${s.ivSpreadVols} vol pts (${s.ivSpreadBps} bps) · ${s.kind.toUpperCase()}`,
-    `net ${s.netAfterCapitalUsdc} USDC/ctr · size ${honestClipSize(s)}${capitalNote(s.capitalUsdc, honestClipSize(s), s.roiApyPct)}`,
+    `net ${s.netAfterCapitalUsdc} USDC/ctr · size ${honestClipSize(s)}${capitalNote(s.capitalUsdc, honestClipSize(s), s.roiApyPct)}${per1000Note(signalCashFit(s, 1000)?.totalUsdc)}`,
     `total ${s.totalNetUsdc} USDC${expectedNote}`,
     s.flags.length > 0 ? `flags: ${s.flags.join(',')}` : '',
   ]
@@ -316,6 +326,8 @@ export interface MakerQuoteHit {
   netPctOfEntry: number | null;
   clipSize: number | null;
   totalUsdc: number;
+  /** Net on $1,000 of capital, or on the whole clip when it needs less; null = capital unknown. */
+  per1000Usdc: number | null;
   /** Hypercall portfolio margin per contract after the fill, when we short there. */
   marginPerContract: { imUsd: number; mmUsd: number } | null;
 }
@@ -358,10 +370,10 @@ export function findMakerQuoteHits(
     const row = rows.get(s.pairKey);
     if (!row) continue;
     const candidates = [
-      { buyVenue: s.buyVenue, sellVenue: s.sellVenue, entry: s.entryPriceUsdc, exit: s.exitPriceUsdc, net: s.netAfterCapitalUsdc, size: honestClipSize(s), total: honestTotalNetUsdc(s), flags: s.flags },
+      { buyVenue: s.buyVenue, sellVenue: s.sellVenue, entry: s.entryPriceUsdc, exit: s.exitPriceUsdc, net: s.netAfterCapitalUsdc, size: honestClipSize(s), total: honestTotalNetUsdc(s), capital: s.capitalUsdc, fees: orderFeesUsdc(s), flags: s.flags },
       ...(s.alternatives ?? []).map((a) => ({
         buyVenue: a.buyVenue, sellVenue: a.sellVenue, entry: a.entryPriceUsdc, exit: a.exitPriceUsdc,
-        net: a.netAfterCapitalUsdc, size: a.maxExecutableSize, total: a.honestTotalNetUsdc, flags: a.flags,
+        net: a.netAfterCapitalUsdc, size: a.maxExecutableSize, total: a.honestTotalNetUsdc, capital: a.capitalUsdc, fees: orderFeesUsdc(a), flags: a.flags,
       })),
     ];
     let clean: { buyVenue: Venue; sellVenue: Venue; netPerContractUsdc: number } | null = null;
@@ -421,6 +433,7 @@ export function findMakerQuoteHits(
         netPctOfEntry: netPct,
         clipSize: c.size,
         totalUsdc: c.total,
+        per1000Usdc: payPerThousand({ size: c.size, totalUsdc: c.total, capitalPerContractUsdc: c.capital, orderFeesUsdc: c.fees }),
         marginPerContract: margin && { imUsd: margin.imUsd, mmUsd: margin.mmUsd },
       });
     }
@@ -441,7 +454,7 @@ function formatMakerHit(h: MakerQuoteHit): string {
     `⚡ MAKER QUOTE — ${h.pairKey} ${h.kind.toUpperCase()}`,
     `${makerAction} ${label(h.makerVenue)} ${h.makerSide} ${h.makerPrice.toFixed(2)} × ${size(h.makerSize)} (single maker)${model}`,
     `${hedgeAction} ${label(h.hedgeVenue)} ${h.makerSide === 'bid' ? 'ask' : 'bid'} ${h.hedgePrice.toFixed(2)} × ${size(h.hedgeSize)}`,
-    `net ${h.netPerContractUsdc.toFixed(2)} USDC/ctr after fees + capital${h.netPctOfEntry != null ? ` (${(h.netPctOfEntry * 100).toFixed(0)}% of cost)` : ''} · clip ${size(h.clipSize)} → ${h.totalUsdc.toFixed(2)} USDC`,
+    `net ${h.netPerContractUsdc.toFixed(2)} USDC/ctr after fees + capital${h.netPctOfEntry != null ? ` (${(h.netPctOfEntry * 100).toFixed(0)}% of cost)` : ''} · clip ${size(h.clipSize)} → ${h.totalUsdc.toFixed(2)} USDC${per1000Note(h.per1000Usdc)}`,
     h.cleanRoute && h.cleanMultiple != null
       ? `${h.cleanMultiple.toFixed(1)}× the best route without a single maker (${label(h.cleanRoute.buyVenue)} → ${label(h.cleanRoute.sellVenue)} ${h.cleanRoute.netPerContractUsdc.toFixed(2)}/ctr)`
       : 'no profitable route without the maker',

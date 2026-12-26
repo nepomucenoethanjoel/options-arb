@@ -55,11 +55,20 @@ describe('Alerter — transports and gating', () => {
     }).process([sig({ expectedTotalNetUsdc: null, capitalUsdc: 1200 })]);
     const { url, body } = lastPost();
     expect(url).toBe('https://api.telegram.org/botT0K/sendMessage');
-    expect(String(body.text)).toContain('size 0.4855 · $583 capital · APY 5%');
+    expect(String(body.text)).toContain('size 0.4855 · $583 capital · APY 5% · $2.45 per $1,000');
     expect(body.chat_id).toBe('12345');
     expect(String(body.text)).toContain('ZEC-20261225-1700-C');
     expect(String(body.text)).toContain('17.3 vol pts');
     expect(String(body.text)).not.toContain('fill model');
+  });
+
+  it('lists the opportunity that pays most on $1,000 first, then those with unknown capital by total', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+    const of = (pairKey: string, total: number, capitalUsdc: number | null) =>
+      sig({ pairKey, netAfterCapitalUsdc: total, maxExecutableSize: 1, totalNetUsdc: total, expectedTotalNetUsdc: null, capitalUsdc });
+    await new Alerter({ ...base, telegramBotToken: 'T0K', telegramChatId: '1' }).process([of('BIG', 120, 40_000), of('NOCAP-S', 5, null), of('SMALL', 14, 900), of('NOCAP-L', 60, null)]);
+    const text = String(lastPost().body.text);
+    expect([...text.matchAll(/🎯 (\S+)/g)].map((m) => m[1])).toEqual(['SMALL', 'BIG', 'NOCAP-L', 'NOCAP-S']);
   });
 
   it('notes the fill-model total when it prices the clip lower', async () => {
