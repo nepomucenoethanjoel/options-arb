@@ -151,6 +151,18 @@ describe('computeSignals — profit estimates', () => {
     expect(s.roiApyPct).toBeCloseTo((s.netAfterCapitalUsdc! / 599) / (30 / 365) * 100, 1);
   });
 
+  it('capitalFreeDays: no drag within the cutoff, the full drag past it; the capital is still reported (row 127)', () => {
+    const rows = [row(deriveQuote(), oliveQuote())]; // 30 days out
+    const [free] = computeSignals(rows, { ...cfg, capitalFreeDays: 30 }, NOW);
+    const [charged] = computeSignals(rows, { ...cfg, capitalFreeDays: 29 }, NOW);
+    const [plain] = computeSignals(rows, cfg, NOW);
+    expect(free.capitalCostUsdc).toBe(0);
+    expect(free.netAfterCapitalUsdc).toBe(free.netEdgeUsdc);
+    expect(free.capitalUsdc).toBe(plain.capitalUsdc);
+    expect(charged).toEqual(plain);
+    expect(plain.capitalCostUsdc).toBeGreaterThan(0);
+  });
+
   it('flags profitable when gross edge beats costs + drag', () => {
     const [s] = computeSignals([row(deriveQuote({ bid: 100, ask: 104, mark: 102 }), oliveQuote(70))], cfg, NOW);
     // gross 30; costs 1.7; capital 19.73 → net ≈ +8.57

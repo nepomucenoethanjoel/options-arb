@@ -188,6 +188,7 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
       oliveFee: `min(${cfg.oliveFeeNotionalBps} bps notional, ${cfg.oliveFeePremiumPct}% premium)`,
       solanaFeeUsdc: cfg.solanaFeeUsdc,
       capitalBorrowRateApr: cfg.capitalBorrowRateApr,
+      capitalFreeDays: cfg.capitalFreeDays,
     },
   };
 

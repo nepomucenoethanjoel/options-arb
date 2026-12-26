@@ -174,6 +174,8 @@ export interface AppConfig {
   oliveRateCurveShape: 'linear' | 'quadratic';
   oliveFeePremiumPct: number;
   capitalBorrowRateApr: number;
+  /** Trades expiring within this many days carry no capital drag; 0 charges every trade — row 127. */
+  capitalFreeDays: number;
   /** Drag base: 'margin' (long premium + the short's initial margin) or 'collateral' (full collateral) — row 108. */
   capitalBasis: 'margin' | 'collateral';
   /** Hypercall fee, bp of notional; 0 while Hypercall waives fees (rows 38, 108). */
@@ -385,6 +387,7 @@ export function loadConfig(): AppConfig {
     oliveRateCurveShape: str('OLIVE_RATE_CURVE_SHAPE', 'quadratic') === 'linear' ? 'linear' : 'quadratic',
     oliveFeePremiumPct: num('OLIVE_FEE_PREMIUM_PCT', 10),
     capitalBorrowRateApr: num('CAPITAL_BORROW_RATE_APR', 0.08),
+    capitalFreeDays: num('CAPITAL_FREE_DAYS', 14),
     capitalBasis: str('CAPITAL_BASIS', 'margin') === 'collateral' ? 'collateral' : 'margin',
     // Waived: the order ticket reads "Fees 0%" (2026-12-13). Set 6.5 (5 taker + 1.5 settlement) when Hypercall starts charging.
     hypercallFeeBps: num('HYPERCALL_FEE_BPS', 0),

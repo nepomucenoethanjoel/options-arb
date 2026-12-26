@@ -372,7 +372,7 @@ export interface Signal {
   netAfterCapitalUsdc: number | null;
   /** Round-trip costs (fees + gas) per unit, USDC. */
   costsUsdc: number;
-  /** Opportunity cost of a full collateral lock, USDC per unit (conservative). */
+  /** Opportunity cost of the locked capital, USDC per unit; 0 for trades expiring within CAPITAL_FREE_DAYS (row 127). */
   capitalCostUsdc: number;
   /** Capital the pair ties up per contract, USDC: the drag's base (CAPITAL_BASIS=margin: long premium + the
    * short's initial margin, capped at full collateral; else full collateral). roiApyPct is net ÷ this, annualized. */

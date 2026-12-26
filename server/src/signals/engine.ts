@@ -14,7 +14,7 @@ import {
   type Venue,
 } from '@options-arb/shared';
 import { feeModels, type VenueFeeModel } from './fees';
-import { pairCapitalUsd } from './margin';
+import { capitalDragUsd, pairCapitalUsd } from './margin';
 import { bestOliveClip, oliveCapacityCap, oliveExecutionImpact, type OliveCustody } from './olive';
 
 export interface SignalConfig {
@@ -29,6 +29,8 @@ export interface SignalConfig {
   oliveFeePremiumPct: number;
   solanaFeeUsdc: number;
   capitalBorrowRateApr: number;
+  /** No drag on trades expiring within this many days (row 127); unset = 0, every trade is charged. */
+  capitalFreeDays?: number;
   /** What the drag is charged on: 'margin' (long premium + the short's initial margin, row 108) or 'collateral'
    *  (full collateral on every pair). Unset = 'collateral', the basis of the recorded golden cycle. */
   capitalBasis?: 'margin' | 'collateral';
@@ -369,7 +371,7 @@ function evaluatePair(
           underlying: row.underlying, kind: row.kind, spot, strike: row.strike, mark: sellLegPrice, tauYears: tau, vol: sq.iv ?? null,
         })
       : collateral;
-  const capitalCostUsdc = capitalUsdc * cfg.capitalBorrowRateApr * tau;
+  const capitalCostUsdc = capitalDragUsd(capitalUsdc, cfg.capitalBorrowRateApr, tau, cfg.capitalFreeDays);
 
   // ── Profit estimate: executable prices, held-to-expiry convergence ──────
   // Mismatched legs (different strike or expiry — interpolated / offset

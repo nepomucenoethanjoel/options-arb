@@ -165,6 +165,14 @@ export function pairCapitalUsd(sellVenue: Venue, entryPrice: number | null, coll
   return Math.max(0, entryPrice ?? 0) + Math.min(im, collateral);
 }
 
+/**
+ * What locking `capitalUsd` until expiry costs, USD: simple interest at `apr`, and nothing for a trade expiring
+ * within `freeDays` (CAPITAL_FREE_DAYS, row 127 — the owner's choice; the capital itself is still reported).
+ */
+export function capitalDragUsd(capitalUsd: number, apr: number, tauYears: number, freeDays = 0): number {
+  return freeDays > 0 && tauYears * 365 <= freeDays ? 0 : capitalUsd * apr * tauYears;
+}
+
 /** A short sold on `sellVenue`, hedged by the same option bought on another venue. */
 export interface HedgedShortInput {
   sellVenue: Venue;
