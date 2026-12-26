@@ -87,6 +87,11 @@ export function fitToCash(
   return { contracts, totalUsdc: whole ? totalUsdc : ((totalUsdc + fees) * contracts) / size - fees, cashUsedUsdc: per * contracts };
 }
 
+/** Net profit on $1,000 of capital, or on the whole clip when it needs less: ranks gaps by return without the owner's balance. */
+export function payPerThousand(clip: Parameters<typeof fitToCash>[0]): number | null {
+  return fitToCash(clip, 1000)?.totalUsdc ?? null;
+}
+
 /** A signal's honest clip on `cash`. */
 export function signalCashFit(s: Signal, cash: number): CashFit | null {
   return fitToCash({ size: honestClipSize(s), totalUsdc: honestTotalNetUsdc(s), capitalPerContractUsdc: s.capitalUsdc, orderFeesUsdc: orderFeesUsdc(s) }, cash);

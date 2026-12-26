@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { MatchRow, Signal } from '@options-arb/shared';
-import { capitalNote, formatIncident, groupIncidents, incidentKind, LastingWatch, loadLastingState, saveLastingState } from '../src/lastingWatch';
+import { capitalNote, eventKey, formatIncident, groupIncidents, incidentKind, LastingWatch, loadLastingState, saveLastingState } from '../src/lastingWatch';
 import { indexDrifted } from '../src/signals/engine';
 
 function sig(overrides: Partial<Signal> = {}): Signal {
@@ -176,7 +176,7 @@ describe('LastingWatch state file', () => {
 });
 
 describe('groupIncidents / formatIncident', () => {
-  it('one incident per cause × underlying × route, best peak first', () => {
+  it('one incident per event, largest first when the capital is unknown', () => {
     const w = new LastingWatch(cfg);
     let due: ReturnType<LastingWatch['observe']> = [];
     const signals = [
@@ -189,12 +189,13 @@ describe('groupIncidents / formatIncident', () => {
     expect(groups.map((g) => `${g.kind}|${g.underlying}|${g.runs.length}`)).toEqual(['index_drift|BTC|2', 'maker_quote|NVDA|1']);
     expect(groups[0]!.runs[0]!.pairKey).toBe('BTC-20261218-64000-P');
     const text = formatIncident(groups[0]!, 5 * MIN);
-    expect(text).toContain('⏳ LASTING GAP — index drift · BTC · buy okx → sell gate');
+    expect(text).toContain('⏳ LASTING GAP — BTC · buy OKX → sell Gate');
     expect(text).toContain('BTC-20261218-64000-P');
     expect(text).toContain('open 5 min');
+    expect(text).toContain("why: a leg's venue index is >0.5% off");
   });
 
-  it("each run shows the capital its clip ties up and the APY on it, from the signal or the alternative route", () => {
+  it("each run shows the capital its clip ties up and the return on it, from the signal or the alternative route", () => {
     const w = new LastingWatch(cfg);
     let due: ReturnType<LastingWatch['observe']> = [];
     const alt = {
@@ -207,8 +208,8 @@ describe('groupIncidents / formatIncident', () => {
     expect(byRoute.get('okx>gate')).toMatchObject({ capitalPerContractUsdc: 1500, roiApyPct: 60 });
     expect(byRoute.get('deribit>gate')).toMatchObject({ capitalPerContractUsdc: 2000, roiApyPct: 45 });
     const text = groupIncidents(due).map((g) => formatIncident(g, 5 * MIN)).join('\n');
-    expect(text).toContain('$245.00/ctr × 18 · $27000 capital · APY 60% · open 5 min');
-    expect(text).toContain('$200.00/ctr × 4.00 · $8000 capital · APY 45%');
+    expect(text).toContain('$4,410 on $27,000 (16.3%) = $162 per $1,000 · open 5 min');
+    expect(text).toContain('$800 on $8,000 (10.0%) = $100 per $1,000 · open 5 min');
     expect(capitalNote(null, 18, null)).toBe('');
   });
 
@@ -273,5 +274,126 @@ describe('LastingWatch faster lanes', () => {
     const off = new LastingWatch({ ...fast, instantUsdc: 0 });
     off.observe([book({ totalNetUsdc: 5000 })], 0);
     expect(off.observe([book({ totalNetUsdc: 5000 })], 15_000)).toEqual([]);
+  });
+});
+
+describe('LastingWatch ranked by return (row 110)', () => {
+  const ranked = { ...cfg, makerMinMs: 2 * MIN, instantUsdc: 250, realertMs: 60 * MIN, minPer1000Usdc: 2.5, minNowUsdc: 10 };
+  /** A clip worth `total` tying up `capital`, ten contracts. */
+  const clip = (pairKey: string, total: number, capital: number, o: Partial<Signal> = {}) =>
+    sig({ pairKey, underlying: pairKey.split('-')[0]!, buyVenue: 'okx', sellVenue: 'hypercall', flags: ['single_maker'], maxExecutableSize: 10, totalNetUsdc: total, netAfterCapitalUsdc: total / 10, capitalUsdc: capital / 10, ...o });
+  const run = (w: LastingWatch, from: number, to: number, signals: Signal[], post = true) => {
+    const out: string[][] = [];
+    for (let t = from; t <= to; t += 30_000) {
+      const due = w.observe(signals, t);
+      for (const g of groupIncidents(due)) {
+        out.push(g.runs.map((r) => r.pairKey));
+        if (post) w.markAlerted(g.runs.map((r) => r.key), t);
+      }
+    }
+    return out;
+  };
+  // Box, 2026-12-23..25: a big BTC maker gap at 0.11% on capital, a small ZEC one at 1.9%.
+  const btc = clip('BTC-20261226-50000-C', 52, 47_000);
+  const zec = clip('ZEC-20261225-900-C', 17, 884, { buyVenue: 'coincall', sellVenue: 'derive', flags: ['price_distortion'] });
+
+  it('a big total on a thin return is listed and not posted; a small one that pays is both', () => {
+    const w = new LastingWatch(ranked);
+    expect(run(w, 0, 6 * MIN, [btc, zec])).toEqual([['ZEC-20261225-900-C']]);
+    expect(w.snapshot(6 * MIN).open.map((r) => r.pairKey).sort()).toEqual(['BTC-20261226-50000-C', 'ZEC-20261225-900-C']);
+  });
+
+  it('minPer1000Usdc 0: the peak total alone decides', () => {
+    const w = new LastingWatch({ ...ranked, minPer1000Usdc: 0 });
+    expect(run(w, 0, 6 * MIN, [btc, zec])).toEqual([['BTC-20261226-50000-C']]);
+    expect(w.snapshot(6 * MIN).open).toHaveLength(1);
+  });
+
+  it('a small gap under minNowUsdc is neither listed nor posted, whatever it returns', () => {
+    const w = new LastingWatch(ranked);
+    expect(run(w, 0, 6 * MIN, [clip('ZEC-20261225-900-C', 9, 100)])).toEqual([]);
+    expect(w.snapshot(6 * MIN).open).toEqual([]);
+  });
+
+  it('a gap that has faded since its peak waits, and posts if it recovers', () => {
+    const w = new LastingWatch(ranked);
+    const at = (total: number) => clip('ETH-20261226-1590-C', total, 2_560);
+    w.observe([at(41)], 0);
+    expect(run(w, 30_000, 5 * MIN, [at(0.17)])).toEqual([]);
+    expect(w.snapshot(5 * MIN).open).toHaveLength(1);
+    expect(run(w, 5 * MIN + 30_000, 6 * MIN, [at(30)])).toEqual([['ETH-20261226-1590-C']]);
+  });
+
+  it('unknown capital is judged on its total, not dropped', () => {
+    const w = new LastingWatch(ranked);
+    expect(run(w, 0, 3 * MIN, [clip('ANT-20270115-100-P', 40, 1_000, { capitalUsdc: null })])).toEqual([['ANT-20270115-100-P']]);
+  });
+
+  it('an event is one maker off in one direction, whatever the strike or hedge venue; else the venue pair', () => {
+    const k = (buyVenue: 'okx' | 'derive' | 'olive' | 'hypercall', sellVenue: 'hypercall' | 'derive' | 'gate') => eventKey({ underlying: 'BTC', buyVenue, sellVenue });
+    expect(new Set([k('okx', 'hypercall'), k('derive', 'hypercall'), k('olive', 'hypercall')]).size).toBe(1);
+    expect(k('hypercall', 'derive')).not.toBe(k('derive', 'hypercall'));
+    expect(k('olive', 'derive')).toBe(k('olive', 'gate'));
+    expect(k('okx', 'gate')).not.toBe(k('okx', 'derive'));
+  });
+
+  it('several strikes and hedge venues of one event are one notice, ranked by pay per $1,000', () => {
+    const w = new LastingWatch(ranked);
+    const alt = {
+      buyVenue: 'derive' as const, sellVenue: 'hypercall' as const, ivSpreadVols: 5, entryPriceUsdc: 1, exitPriceUsdc: 2, netAfterCapitalUsdc: 3,
+      maxExecutableSize: 10, totalNetUsdc: 30, honestTotalNetUsdc: 30, capitalUsdc: 250, roiApyPct: 45, flags: ['single_maker'],
+    };
+    const expiryTs = 2 * MIN + 36 * 3600_000;
+    const signals = [clip('NVDA-1', 60, 4_000, { expiryTs, alternatives: [alt] }), clip('NVDA-2', 27, 1_000), clip('NVDA-3', 90, 30_000), clip('NVDA-4', 50, 5_000)];
+    let due: ReturnType<LastingWatch['observe']> = [];
+    for (let t = 0; t <= 2 * MIN; t += 30_000) due = w.observe(signals, t);
+    const groups = groupIncidents(due);
+    expect(groups).toHaveLength(1);
+    expect(formatIncident(groups[0]!, 2 * MIN).split('\n')).toEqual([
+      '⏳ LASTING GAP — NVDA · sell to Hypercall',
+      '• NVDA-2 · OKX → Hypercall: $27 on $1,000 (2.7%) · open 2 min',
+      '• NVDA-1 · OKX → Hypercall: $60 on $4,000 (1.5%) = $15 per $1,000 · open 2 min · expires in 1.5 d',
+      '• NVDA-4 · OKX → Hypercall: $50 on $5,000 (1.0%) = $10 per $1,000 · open 2 min',
+      '+ 1 more contracts',
+      "why: one RFQ maker's quote — check it live, makers reprice after fills",
+    ]);
+  });
+
+  it('a later strike of a posted event waits out the window, unless it pays twice the best one sent', () => {
+    const w = new LastingWatch(ranked);
+    const first = clip('NVDA-1', 40, 4_000); // $10 per $1,000
+    const later = clip('NVDA-2', 60, 4_000); // $15
+    const better = clip('NVDA-3', 80, 4_000); // $20
+    expect(run(w, 0, 3 * MIN, [first])).toEqual([['NVDA-1']]);
+    expect(run(w, 3 * MIN + 30_000, 10 * MIN, [first, later])).toEqual([]);
+    expect(run(w, 10 * MIN + 30_000, 20 * MIN, [first, later, better])).toEqual([['NVDA-3']]);
+    // Another direction is another event.
+    expect(run(w, 20 * MIN + 30_000, 24 * MIN, [first, later, better, clip('NVDA-9', 40, 4_000, { buyVenue: 'hypercall', sellVenue: 'derive' })])).toEqual([['NVDA-9']]);
+    // An hour after the last notice the strike still open posts; the ones already sent do not.
+    expect(run(w, 24 * MIN + 30_000, 80 * MIN, [first, later, better])).toEqual([['NVDA-2']]);
+  });
+
+  it('a route that comes back inside its window posts only at twice the pay', () => {
+    const w = new LastingWatch(ranked);
+    run(w, 0, 3 * MIN, [clip('NVDA-1', 40, 4_000)]);
+    w.observe([], 6 * MIN);
+    expect(run(w, 7 * MIN, 12 * MIN, [clip('NVDA-1', 60, 4_000)])).toEqual([]);
+    expect(run(w, 12 * MIN + 30_000, 14 * MIN, [clip('NVDA-1', 90, 4_000)])).toEqual([['NVDA-1']]);
+  });
+
+  it('the event window survives a restart, and a state file from before events loads', () => {
+    const a = new LastingWatch(ranked);
+    run(a, 0, 3 * MIN, [clip('NVDA-1', 40, 4_000)]);
+    const saved = JSON.parse(JSON.stringify(a.toJSON(3 * MIN)));
+    const later = [clip('NVDA-2', 60, 4_000)];
+    const b = new LastingWatch(ranked);
+    b.restore(saved);
+    expect(run(b, 4 * MIN, 8 * MIN, later)).toEqual([]);
+    delete saved.events;
+    for (const r of saved.runs) for (const k of ['expiryTs', 'bestPer1000Usdc']) delete r[k];
+    const old = new LastingWatch(ranked);
+    old.restore(saved);
+    expect(old.snapshot(3 * MIN).open).toHaveLength(1);
+    expect(run(old, 4 * MIN, 8 * MIN, later)).toEqual([['NVDA-2']]);
   });
 });

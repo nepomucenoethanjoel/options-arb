@@ -234,6 +234,10 @@ export interface AppConfig {
   lastingMakerMinMs: number;
   /** A run peaking at this honest total qualifies on its second cycle (0 = off). */
   lastingInstantUsdc: number;
+  /** A run posts only while it pays this on $1,000 of capital (0 = off)… */
+  lastingMinPer1000Usdc: number;
+  /** …and its clip is worth this now. */
+  lastingMinNowUsdc: number;
   /** Where the lane's runs and per-route history are saved (DATA_DIR/lasting.json); null = memory only. */
   lastingStateFile: string | null;
 }
@@ -420,6 +424,8 @@ export function loadConfig(): AppConfig {
     lastingRealertMs: num('LASTING_REALERT_MINUTES', 60) * 60_000,
     lastingMakerMinMs: num('LASTING_MAKER_ALERT_MIN_MINUTES', 2) * 60_000,
     lastingInstantUsdc: num('LASTING_ALERT_INSTANT_USDC', 250),
+    lastingMinPer1000Usdc: num('LASTING_ALERT_MIN_PER_1000', 2.5),
+    lastingMinNowUsdc: num('LASTING_ALERT_MIN_NOW_USDC', 10),
     lastingStateFile: join(str('DATA_DIR', './data'), 'lasting.json'),
   };
 }

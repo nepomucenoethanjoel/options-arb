@@ -234,6 +234,8 @@ export class Orchestrator extends EventEmitter {
       realertMs: cfg.lastingRealertMs,
       makerMinMs: cfg.lastingMakerMinMs,
       instantUsdc: cfg.lastingInstantUsdc,
+      minPer1000Usdc: cfg.lastingMinPer1000Usdc,
+      minNowUsdc: cfg.lastingMinNowUsdc,
     });
     const saved = cfg.lastingStateFile ? loadLastingState(cfg.lastingStateFile) : null;
     if (saved) this.lasting.restore(saved);

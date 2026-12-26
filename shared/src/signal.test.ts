@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitToCash, orderFeesUsdc, signalCashFit } from './signal';
+import { fitToCash, orderFeesUsdc, payPerThousand, signalCashFit } from './signal';
 import type { Signal } from './types';
 
 describe('fitToCash', () => {
@@ -26,6 +26,17 @@ describe('fitToCash', () => {
     const clip = { size: 1, totalUsdc: 100, capitalPerContractUsdc: 50_000 };
     expect(fitToCash(clip, 400)).toEqual({ contracts: 0, totalUsdc: 0, cashUsedUsdc: 0 });
     for (const o of [{ size: null }, { size: 0 }, { totalUsdc: null }, { capitalPerContractUsdc: null }, { capitalPerContractUsdc: 0 }]) expect(fitToCash({ ...clip, ...o }, 5_000)).toBeNull();
+  });
+});
+
+describe('payPerThousand', () => {
+  it('scales the clip to $1,000 of capital and keeps the order fees whole', () => {
+    // 0.5 of 5 contracts at $2,000 each: a tenth of the $51 before fees, less the whole $1 fee.
+    expect(payPerThousand({ size: 5, totalUsdc: 50, capitalPerContractUsdc: 2_000, orderFeesUsdc: 1 })).toBeCloseTo(4.1, 9);
+  });
+  it('is the whole clip when it needs less than $1,000, and null when the capital is unknown', () => {
+    expect(payPerThousand({ size: 4, totalUsdc: 17, capitalPerContractUsdc: 221, orderFeesUsdc: 0.5 })).toBe(17);
+    expect(payPerThousand({ size: 4, totalUsdc: 17, capitalPerContractUsdc: null })).toBeNull();
   });
 });
 

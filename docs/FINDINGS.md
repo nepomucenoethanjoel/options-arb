@@ -240,7 +240,10 @@ One month of hourly data (2026-10-22 → 11-21):
   not the account's level: all positions share one margin.
 - **Lasting tab / ⏳ notices** (row 110): gaps that stayed open, not flashes — a clean pair open 5+ min
   (short absences joined) peaking at $25+, labelled by cause: index drift, Olive AMM vol, RFQ maker, a book
-  far off its mark, or a plain book gap. Runs are kept in memory, so a restart starts them over.
+  far off its mark, or a plain book gap. Since 2026-12-27
+  a ⏳ notice goes by return: the gap must pay $2.50+ on $1,000 of capital and be worth $10+ right now, and one
+  event (say Hypercall overpaying for BTC, whatever the strike or hedge venue) is one message an hour. Big BTC
+  totals on thin returns are listed, not posted; small NVDA, ANT and ZEC gaps that pay well now post.
   Since 2026-12-16 both this lane and the Gaps tab see every profitable route on a contract, not only the
   best four (row 111): gap counts from before then undercount contracts quoted on many venues.
 - **Capital drag** is 8% a year on what the pair locks: the long premium plus the short
