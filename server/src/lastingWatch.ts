@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { honestClipSize, honestTotalNetUsdc, type PairAlternative, type Signal, type Venue } from '@options-arb/shared';
+import { honestClipSize, honestTotalNetUsdc, orderFeesUsdc, type PairAlternative, type Signal, type Venue } from '@options-arb/shared';
 import { classifyPair } from './episodes';
 
 /**
@@ -70,6 +70,10 @@ export interface LastingRun {
   /** Capital tied up per contract and the annualized return on it (absent in runs saved before they existed). */
   capitalPerContractUsdc?: number | null;
   roiApyPct?: number | null;
+  /** The clip's fixed order fees, and the size and capital at the peak: what the dashboard needs to scale a run to the owner's cash. */
+  orderFeesUsdc?: number;
+  peakSize?: number | null;
+  peakCapitalPerContractUsdc?: number | null;
   alerted: boolean;
   /** Qualifying runs on this route in the last 24 h, this one included (0 until it qualifies). */
   recurrence: number;
@@ -158,7 +162,12 @@ export class LastingWatch {
           r.capitalPerContractUsdc = p.capitalUsdc ?? null;
           r.roiApyPct = p.roiApyPct ?? null;
           r.kind = kind;
-          if (honest > r.peakHonestUsdc) r.peakHonestUsdc = honest;
+          r.orderFeesUsdc = orderFeesUsdc(p);
+          if (honest > r.peakHonestUsdc) {
+            r.peakHonestUsdc = honest;
+            r.peakSize = p.size;
+            r.peakCapitalPerContractUsdc = p.capitalUsdc ?? null;
+          }
           if (r.recurrence > 0) this.dirty = true; // a qualified run's progress is saved too (throttled by the caller)
           continue;
         }
@@ -178,6 +187,9 @@ export class LastingWatch {
           size: p.size,
           capitalPerContractUsdc: p.capitalUsdc ?? null,
           roiApyPct: p.roiApyPct ?? null,
+          orderFeesUsdc: orderFeesUsdc(p),
+          peakSize: p.size,
+          peakCapitalPerContractUsdc: p.capitalUsdc ?? null,
           alerted: false,
           recurrence: 0,
         });

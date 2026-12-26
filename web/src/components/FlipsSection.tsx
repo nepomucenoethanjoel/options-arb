@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { RfqFlip } from '@options-arb/shared';
+import { fitToCash, type RfqFlip } from '@options-arb/shared';
 import { fetchRfqFlips } from '../api';
 import { fmtSize, num, usd } from '../format';
 import { venueLabel } from '../venues';
+import { useCash } from '../cash';
+import { CashFitValue } from './CashFit';
 
 function evidence(f: RfqFlip): string {
   const pct = `${f.rfqPriceEst >= f.mark ? '+' : '−'}${Math.abs((f.rfqPriceEst / f.mark - 1) * 100).toFixed(0)}% vs mark`;
@@ -15,6 +17,7 @@ function evidence(f: RfqFlip): string {
 export function FlipsSection({ onSelect }: { onSelect: (pairKey: string) => void }) {
   const [data, setData] = useState<{ ts: number | null; flips: RfqFlip[]; lastError: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const cash = useCash();
   useEffect(() => {
     let live = true;
     const load = () =>
@@ -46,7 +49,7 @@ export function FlipsSection({ onSelect }: { onSelect: (pairKey: string) => void
             <th className="num" title="Buying by RFQ: the most to pay. Selling by RFQ: the least to take.">RFQ price to beat</th>
             <th title="What an RFQ might fill at, and why">Estimated RFQ price</th>
             <th className="num" title="After both legs' fees, at the estimated RFQ price">Net</th>
-            <th className="num" title="Premium paid for the first leg, tied up until the second">Cash needed</th><th>Also</th>
+            <th className="num" title="Premium paid for the first leg, tied up until the second">Cash needed</th>{cash != null && <th className="num">With my cash</th>}<th>Also</th>
           </tr></thead>
           <tbody>
             {data.flips.map((f) => {
@@ -61,6 +64,11 @@ export function FlipsSection({ onSelect }: { onSelect: (pairKey: string) => void
                   <td>{num(f.rfqPriceEst, 3)} <span className="muted small">({evidence(f)})</span></td>
                   <td className="num">{usd(f.totalNetUsdc, f.totalNetUsdc < 100 ? 2 : 0)}</td>
                   <td className="num">{usd(f.cashUsdc, 0)}</td>
+                  {cash != null && (
+                    <td className="num">
+                      <CashFitValue fit={fitToCash({ size: f.size, totalUsdc: f.totalNetUsdc, capitalPerContractUsdc: f.cashUsdc / f.size, orderFeesUsdc: f.orderFeesUsdc }, cash)} />
+                    </td>
+                  )}
                   <td>
                     {f.markDisagrees && <span className="chip warn" title={`The other venues mark it at ${num(f.othersMark, 3)}: Derive's own mark may be what is off, so this is not alerted`}>mark off?</span>}
                     {f.hedge && <span className="muted small" title="The same contract on another venue, after its fee: a hedge held to expiry instead"> {venueLabel(f.hedge.venue)} {num(f.hedge.priceEff, 3)}</span>}

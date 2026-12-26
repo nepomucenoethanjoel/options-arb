@@ -13,6 +13,7 @@ import { VolCompareView } from './components/VolCompareView';
 import { ParityView } from './components/ParityView';
 import { VolGapsPanel } from './components/VolGapsPanel';
 import { LastingPanel } from './components/LastingPanel';
+import { CashInput } from './components/CashFit';
 import { RfqPanel } from './components/RfqPanel';
 import { PositionsPanel } from './components/PositionsPanel';
 import { usePositionMonitor } from './positions';
@@ -174,6 +175,7 @@ export default function App() {
             <span className="muted small">view only — KPI counts every venue</span>
           </>
         )}
+        <CashInput />
       </div>
 
       {tab === 'profit' || tab === 'best' || tab === 'vols' ? (

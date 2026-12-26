@@ -56,6 +56,42 @@ export function honestClipSize(s: Partial<ClipFields>): number | null {
   return s.maxExecutableSize ?? null;
 }
 
+/** The fixed per-order fees inside a quoted total: net × size less the total. They do not shrink with the size. */
+export function orderFeesUsdc(s: Pick<Signal, 'netAfterCapitalUsdc' | 'maxExecutableSize' | 'totalNetUsdc'>): number {
+  if (s.netAfterCapitalUsdc == null || s.maxExecutableSize == null || s.totalNetUsdc == null) return 0;
+  return Math.max(0, s.netAfterCapitalUsdc * s.maxExecutableSize - s.totalNetUsdc);
+}
+
+export interface CashFit {
+  contracts: number;
+  /** Net at that size; can be ≤ 0 once the fixed fees outweigh a small size. */
+  totalUsdc: number;
+  cashUsedUsdc: number;
+}
+
+/**
+ * How much of a clip `cash` carries, and what that pays: the clip's net before its fixed order fees scales with the
+ * size, the fees do not. Partial sizes round down to 0.01. Scaling an Olive clip down is conservative (a smaller
+ * order moves the pool less). Null when the clip's size, total or capital is unknown.
+ */
+export function fitToCash(
+  clip: { size: number | null | undefined; totalUsdc: number | null | undefined; capitalPerContractUsdc: number | null | undefined; orderFeesUsdc?: number | null },
+  cash: number,
+): CashFit | null {
+  const { size, totalUsdc, capitalPerContractUsdc: per } = clip;
+  if (size == null || !(size > 0) || totalUsdc == null || per == null || !(per > 0) || !(cash > 0)) return null;
+  const whole = per * size <= cash;
+  const contracts = whole ? size : Math.floor((cash / per) * 100 + 1e-9) / 100;
+  if (!(contracts > 0)) return { contracts: 0, totalUsdc: 0, cashUsedUsdc: 0 };
+  const fees = clip.orderFeesUsdc ?? 0;
+  return { contracts, totalUsdc: whole ? totalUsdc : ((totalUsdc + fees) * contracts) / size - fees, cashUsedUsdc: per * contracts };
+}
+
+/** A signal's honest clip on `cash`. */
+export function signalCashFit(s: Signal, cash: number): CashFit | null {
+  return fitToCash({ size: honestClipSize(s), totalUsdc: honestTotalNetUsdc(s), capitalPerContractUsdc: s.capitalUsdc, orderFeesUsdc: orderFeesUsdc(s) }, cash);
+}
+
 /** Both legs are user-executable: the sell venue lets users short (not an LP-only role). */
 export function isTwoLegExecutable(s: Pick<Signal, 'buyVenue' | 'sellVenue' | 'flags'>): boolean {
   return s.buyVenue != null && s.sellVenue != null && !s.flags.includes('direction_limited');

@@ -323,6 +323,8 @@ export interface RfqFlip {
   totalNetUsdc: number;
   /** Premium paid for the first leg, tied up until the second. */
   cashUsdc: number;
+  /** Both orders' fixed fees, inside totalNetUsdc. */
+  orderFeesUsdc: number;
   /** The best other venue where the same contract also beats the book order (held to expiry instead). */
   hedge: { venue: Venue; priceEff: number } | null;
 }

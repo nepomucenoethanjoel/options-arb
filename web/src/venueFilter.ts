@@ -74,6 +74,7 @@ export function visibleSignal(s: Signal, hidden: ReadonlySet<Venue>): Signal | n
     capitalCostUsdc: Number.NaN,
     maxExecutableSize: alt.maxExecutableSize,
     totalNetUsdc: alt.totalNetUsdc,
+    capitalUsdc: alt.capitalUsdc ?? null,
     // The alternative's honest total, carried so honestTotalNetUsdc(min) returns it.
     expectedTotalNetUsdc: alt.honestTotalNetUsdc,
     expectedEntryUsdc: null,

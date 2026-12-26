@@ -1,6 +1,8 @@
-import { honestClipSize, honestTotalNetUsdc, isTwoLegExecutable, type Signal } from '@options-arb/shared';
+import { honestClipSize, honestTotalNetUsdc, isTwoLegExecutable, signalCashFit, type Signal } from '@options-arb/shared';
 import { directionLabel } from '../venues';
 import { fmtSize, pairLabel, usd } from '../format';
+import { useCash } from '../cash';
+import { CashFitValue } from './CashFit';
 
 /** Top profitable clips — TOTAL $ is the headline, one line of context. */
 export function TopClips({
@@ -10,6 +12,7 @@ export function TopClips({
   clips: Signal[];
   onSelect: (pairKey: string) => void;
 }) {
+  const cash = useCash();
   if (clips.length === 0) {
     return (
       <div className="feed empty">
@@ -28,6 +31,7 @@ export function TopClips({
             <div className="opp-meta">
               {usd(s.netAfterCapitalUsdc)}/ctr × {fmtSize(honestClipSize(s))} · APY {s.roiApyPct != null ? `${s.roiApyPct > 0 ? '+' : ''}${s.roiApyPct.toFixed(0)}%` : '–'}
             </div>
+            {cash != null && <div className="opp-meta">with {usd(cash, 0)}: <CashFitValue fit={signalCashFit(s, cash)} /></div>}
             <div className={`opp-dir ${exec ? '' : 'warn'}`}>{exec ? directionLabel(s) : `${directionLabel(s)} · LP-only ⚠`}</div>
           </button>
         );

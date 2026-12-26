@@ -147,6 +147,7 @@ function candidates(rows: Iterable<MatchRow>, ctx: FlipContext): Candidate[] {
           totalNetUsdc: round(total, 2),
           // What the first leg costs: the option bought, held only until the second leg.
           cashUsdc: round((sellBook ? estPrice : bookPrice) * size, 2),
+          orderFeesUsdc: orderFees,
           hedge,
         },
       });
@@ -218,7 +219,13 @@ export class FlipWatch {
       const ctx: FlipContext = { ...pricing, now, fillsFor: (id) => this.evidence.get(id)?.fills ?? undefined };
       const found = candidates(rows, ctx);
       for (const [id, e] of this.evidence) if (now - e.at > EVIDENCE_TTL_MS && !found.some((c) => c.instrumentId === id)) this.evidence.delete(id);
-      const due = [...new Map(found.sort((a, b) => b.atMarkUsdc - a.atMarkUsdc).map((c) => [c.instrumentId, c])).values()].filter((c) => {
+      // Listed flips first, then contracts never read, then the largest at mark: ~70 contracts can qualify for a read, and
+      // at two a cycle a re-read of a big one that never clears would keep a listed flip waiting (live 2026-12-26).
+      const rank = (c: Candidate) => (c.flip ? 0 : this.evidence.has(c.instrumentId) ? 2 : 1);
+      found.sort((a, b) => rank(a) - rank(b) || (b.flip?.totalNetUsdc ?? 0) - (a.flip?.totalNetUsdc ?? 0) || b.atMarkUsdc - a.atMarkUsdc);
+      const byContract = new Map<string, Candidate>();
+      for (const c of found) if (!byContract.has(c.instrumentId)) byContract.set(c.instrumentId, c);
+      const due = [...byContract.values()].filter((c) => {
         const e = this.evidence.get(c.instrumentId);
         return !e || now - e.at > (e.fills ? EVIDENCE_TTL_MS : EVIDENCE_RETRY_MS);
       });

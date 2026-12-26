@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 617 tests (incl. a golden
+1. **The verification stack is load-bearing.** 626 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -116,6 +116,9 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
   a leg's venue index >0.5% off the median of 3+ venues — Coincall left out, its index is the expiry's forward.
   Both this lane and the episode tracker also read each contract's `moreRoutes` (row 111): every other route netting > 0
   beyond the payload's alternatives, server-only — the scheduler strips it before the payload and the database.
+- Cash ranking: `fitToCash` / `signalCashFit` (`shared/src/signal.ts`) scale an honest clip to the owner's cash (capital per contract, fixed order
+  fees kept whole); `web/src/cash.ts` holds the amount in localStorage only — no request may carry it — and `CashFit.tsx` draws it in the Profit,
+  Lasting, Derive-flip and top-clip views. The KPI, alerts and stored data keep full sizes.
 - Positions tab (row 120): `shared/src/positions.ts` pairs the owner's Hypercall and Derive legs by contract (locked edge, close-now at
   `sellEff`/`buyEff`, alerts), `web/src/deriveAccount.ts` reads Derive's public `margin_watch` through the server's
   `POST /api/derive-account` relay (Derive's CORS admits derive.xyz only; wallet in the body, never stored or logged),

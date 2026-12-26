@@ -36,6 +36,7 @@ describe('findRfqFlips (row 128)', () => {
     expect(f!.totalNetUsdc).toBeCloseTo((11_070 - est - 2 * FEE) * 0.3 - 1, 1);
     expect(f!.totalNetUsdc).toBeGreaterThan(500);
     expect(f!.cashUsdc).toBeCloseTo(est * 0.3, 1);
+    expect(f!.orderFeesUsdc).toBe(1);
     expect(f!.priceToBeat).toBeCloseTo(11_070 - 2 * FEE - 1 / 0.3, 3);
     expect(f!.othersMark).toBeCloseTo((8_090 + 8_101) / 2, 6);
     expect(f!.hedge?.venue).toBe('okx');
@@ -158,6 +159,24 @@ describe('FlipWatch', () => {
     now += 11 * 60_000;
     await w.observe(rows(), pricing);
     expect(src.calls).toHaveLength(5);
+  });
+
+  it('reads a listed flip before larger orders the estimate does not clear, and those before any re-read', async () => {
+    let now = NOW;
+    const src = source([]);
+    const w = new FlipWatch({ source: src, alertMinUsdc: 50, now: () => now });
+    // Mark + 10% on a big size: worth more at mark than the listed flip, but under the 25% guess.
+    const big = (n: number) => row({ derive: { ...real, ts: now, instrumentId: `BIG-${n}`, bid: 9_200, bidSize: 10 - n } }, { pairKey: `BIG-${n}` });
+    const rows = () => [big(1), big(2), big(3), big(4), row({ derive: { ...real, ts: now } })];
+    await w.observe(rows(), pricing);
+    expect(src.calls).toEqual([ID, 'BIG-1']);
+    now += 11 * 60_000; // both reads have expired
+    await w.observe(rows(), pricing);
+    expect(src.calls.slice(2)).toEqual([ID, 'BIG-2']);
+    await w.observe(rows(), pricing);
+    expect(src.calls.slice(4)).toEqual(['BIG-3', 'BIG-4']);
+    await w.observe(rows(), pricing);
+    expect(src.calls.slice(6)).toEqual(['BIG-1']);
   });
 
   it('the notice names the order, the price to beat, the evidence and the risk', () => {
