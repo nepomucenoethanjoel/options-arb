@@ -192,6 +192,10 @@ export interface LastingRunView {
   honestUsdc: number;
   netPerContractUsdc: number | null;
   size: number | null;
+  capitalPerContractUsdc?: number | null;
+  orderFeesUsdc?: number;
+  peakSize?: number | null;
+  peakCapitalPerContractUsdc?: number | null;
   /** Qualifying runs on this route in the last 24 h, this one included. */
   recurrence?: number;
 }

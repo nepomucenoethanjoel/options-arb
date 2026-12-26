@@ -136,6 +136,12 @@ generic webhook. `ALERTS_ENABLED=true` turns them on;
 | Analysis | Smile and term structure |
 | Gaps | How often and how long gaps actually lasted (episodes) |
 
+**My cash $** (in the venue bar) ranks by what your money can earn instead of by full size: with an amount set, the Profit and Lasting tabs
+gain a "With my cash" column (profit after fees · contracts) and sort by it, and the top clips and Derive flips show it too. Contracts =
+cash ÷ the row's capital per contract, capped at the clip; fixed order fees are not scaled down, so a small fit that loses money shows "–".
+The amount stays in this browser and is never sent, so alerts and the KPI keep full sizes. It is one total, assumed to be on the right
+venues, and venues' minimum order sizes are not checked.
+
 REST: `/api/overview`, `/api/opportunities`, `/api/pair?pairKey=…`,
 `/api/history`, `/api/surface`, `/api/parity`, `/api/episodes/summary`,
 `/api/olive-pools`, `/api/callput-fills`, `/api/maker-hits`, `/api/lasting`, `/api/contract-watch`, `/api/held-rows?c=…`, `/api/rfq-candidates?underlying=&size=`, `/api/rfq-prints?underlying=`, `/api/health`; `POST /api/derive-account` relays Derive's public account read for the Positions tab. WebSocket pushes each cycle for the subscribed underlying;

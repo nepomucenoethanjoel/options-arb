@@ -220,6 +220,8 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
 .venue-filter .k { color: var(--muted); }
 .venue-filter label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .venue-filter label.off { color: var(--muted); text-decoration: line-through; }
+.venue-filter label.cash { margin-left: auto; cursor: default; }
+.venue-filter label.cash input { width: 7em; background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 13px; }
 .venue-filter button.link { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; font-size: 12px; }
 .best-venue td.num, .best-venue th.num { text-align: right; }
 .best-venue .tag { color: var(--warn); font-size: 11px; }

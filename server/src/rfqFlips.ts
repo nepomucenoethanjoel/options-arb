@@ -147,6 +147,7 @@ function candidates(rows: Iterable<MatchRow>, ctx: FlipContext): Candidate[] {
           totalNetUsdc: round(total, 2),
           // What the first leg costs: the option bought, held only until the second leg.
           cashUsdc: round((sellBook ? estPrice : bookPrice) * size, 2),
+          orderFeesUsdc: orderFees,
           hedge,
         },
       });

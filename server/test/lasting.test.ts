@@ -211,6 +211,17 @@ describe('groupIncidents / formatIncident', () => {
     expect(text).toContain('$200.00/ctr × 4.00 · $8000 capital · APY 45%');
     expect(capitalNote(null, 18, null)).toBe('');
   });
+
+  it('keeps the order fees, and the size and capital at the peak, for the dashboard to scale to the owner\'s cash', () => {
+    const w = new LastingWatch(cfg);
+    w.observe([sig({ capitalUsdc: 1500, maxExecutableSize: 18, totalNetUsdc: 245 * 18 - 1 })], 0);
+    w.observe([sig({ capitalUsdc: 1600, maxExecutableSize: 20, totalNetUsdc: 245 * 20 - 1 })], MIN);
+    w.observe([sig({ capitalUsdc: 1700, maxExecutableSize: 3, totalNetUsdc: 245 * 3 - 1 })], 2 * MIN);
+    for (let t = 3; t <= 6; t++) w.observe([sig({ capitalUsdc: 1700, maxExecutableSize: 3, totalNetUsdc: 245 * 3 - 1 })], t * MIN);
+    expect(w.snapshot(6 * MIN).open[0]).toMatchObject({
+      size: 3, capitalPerContractUsdc: 1700, peakHonestUsdc: 245 * 20 - 1, peakSize: 20, peakCapitalPerContractUsdc: 1600, orderFeesUsdc: 1,
+    });
+  });
 });
 
 describe('indexDrifted (row 110)', () => {

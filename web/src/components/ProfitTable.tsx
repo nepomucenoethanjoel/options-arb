@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   createColumnHelper,
   flexRender,
@@ -7,9 +7,11 @@ import {
   useReactTable,
   type SortingState,
 } from '@tanstack/react-table';
-import { isHeadlineProfitable, isTwoLegExecutable, maxAdditionalContracts, MS_PER_YEAR, type MatchRowLite, type Signal } from '@options-arb/shared';
+import { isHeadlineProfitable, isTwoLegExecutable, maxAdditionalContracts, MS_PER_YEAR, signalCashFit, type MatchRowLite, type Signal } from '@options-arb/shared';
 import { directionLabel } from '../venues';
 import { daysTo, expiryLabel, fmtSize } from '../format';
+import { useCash } from '../cash';
+import { CashFitValue } from './CashFit';
 import { pricedUnderlying, useHypercallAccount, type AccountState } from '../hypercallAccount';
 
 /** Capital the row ties up at its executable size (per-contract capital × size), USDC. */
@@ -87,6 +89,10 @@ export function ProfitTable({
 }) {
   const [sorting, setSorting] = useState<SortingState>([{ id: 'total', desc: true }]);
   const [showHidden, setShowHidden] = useState(false);
+  // With an amount set the table ranks by what that cash earns; cleared, by the full clip again.
+  const cash = useCash();
+  const hasCash = cash != null;
+  useEffect(() => setSorting([{ id: hasCash ? 'cash' : 'total', desc: true }]), [hasCash]);
 
   const data = useMemo(() => {
     const enriched = rows.map((r) => ({ ...r, signal: signalsByPair.get(r.pairKey) }));
@@ -168,6 +174,18 @@ export function ProfitTable({
             }),
           ]
         : []),
+      ...(cash != null
+        ? [
+            col.accessor((r) => (r.signal ? signalCashFit(r.signal, cash)?.totalUsdc : null) ?? -Infinity, {
+              id: 'cash',
+              header: 'With my cash',
+              cell: (c) => {
+                const s = c.row.original.signal;
+                return <CashFitValue fit={s ? signalCashFit(s, cash) : null} />;
+              },
+            }),
+          ]
+        : []),
       col.accessor((r) => r.signal?.totalNetUsdc ?? -Infinity, {
         id: 'total',
         header: 'TOTAL $',
@@ -207,7 +225,7 @@ export function ProfitTable({
         cell: (c) => <RiskIcon signal={c.row.original.signal} />,
       }),
     ],
-    [fits],
+    [fits, cash],
   );
 
   const table = useReactTable({
