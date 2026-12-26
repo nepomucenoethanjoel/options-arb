@@ -185,6 +185,10 @@ what the data showed when it was checked.
   legs always settle at the same instant (row 96).
 - **Panoptic:** perpetual options — can't hedge a dated option.
 
+- **Derive's mark can be far from what makers pay (row 128, 2026-12-26).** ZEC-20270326-2000-C was marked 51.8 and offered at 43.70; a
+  1-contract RFQ to sell was quoted 21.00, next to Derive's own 19.80 bid. Paradex marked it 32.8, and every quoted ZEC call nearby was
+  offered under its mark. A low offer with its neighbours low too means the mark is off, not that the offer is cheap.
+
 ## 6. Tokens vs ETFs vs indices (row 94)
 
 One month of hourly data (2026-10-22 → 11-21):
