@@ -29,8 +29,8 @@ describe('findRfqCandidates (row 125)', () => {
     expect(c!.priceToBeat).toBeCloseTo(3.3 - 0.1 - 0.05, 6);
     expect(c!.netAtMarkUsdc).toBeCloseTo(3.3 - 3.0 - 0.1, 6);
     expect(c!.totalNetAtMarkUsdc).toBeCloseTo(0.2 * 100 - 0.5, 6); // Derive's per-order fee once
-    expect(c!.minContracts).toBe(100);
-    expect(c!.meetsMinimum).toBe(true);
+    expect(c!.minContracts).toBeNull(); // Derive states no RFQ minimum (row 124)
+    expect(c!.meetsMinimum).toBeNull();
   });
 
   it('RFQ sell on Hypercall against the Derive ask, with the 0% RFQ taker fee', () => {
@@ -68,8 +68,10 @@ describe('findRfqCandidates (row 125)', () => {
   it('a pair that cannot clear its per-order fees at the requested size is not listed; below the venue minimum is marked', () => {
     const rows = [row({ hypercall: q('hypercall', { bid: 3.11, bidSize: 100, mark: 3.4 }), derive: q('derive', { bid: 2.8, ask: 3.6, mark: 3.0 }) })];
     expect(findRfqCandidates(rows, ctx({ size: 2 })).filter((x) => x.rfqVenue === 'derive')).toEqual([]); // 2 × 0.01 < 0.5
-    const small = findRfqCandidates(rows, ctx({ size: 60 })).find((x) => x.rfqVenue === 'derive')!;
-    expect(small.meetsMinimum).toBe(false); // Derive: 100 × minimum_amount 1 for NVDA
+    const btc = (size: number) => ({ ...row({ hypercall: q('hypercall', { bid: 3.6, bidSize: 100 }), paradex: q('paradex', { mark: 3.0 }) }), underlying: 'BTC', size });
+    const at = (size: number) => findRfqCandidates([btc(size)], ctx({ size, spots: { BTC: 50_000 } })).find((x) => x.rfqVenue === 'paradex')!;
+    expect(at(0.0005).meetsMinimum).toBe(false); // Paradex: 0.001 BTC
+    expect(at(0.001).meetsMinimum).toBe(true);
   });
 
   it('the capital drag comes off the net, as in the signal engine; a drag larger than the edge lists nothing', () => {
@@ -85,8 +87,8 @@ describe('findRfqCandidates (row 125)', () => {
     expect(free).toMatchObject({ capitalUsdc: 135, netAtMarkUsdc: 0.5 });
   });
 
-  it("Derive's minimums follow 100 × minimum_amount", () => {
-    expect(['BTC', 'ETH', 'NVDA', 'ANT'].map((u) => RFQ_SPECS.derive!.minContracts(u))).toEqual([1, 10, 100, 100]);
+  it("Derive states no RFQ minimum: 100 × minimum_amount is its block-trade rule (row 124)", () => {
+    expect(['BTC', 'ETH', 'NVDA', 'ANT'].map((u) => RFQ_SPECS.derive!.minContracts(u))).toEqual([null, null, null, null]);
     expect(RFQ_SPECS.deribit!.minContracts('BTC')).toBe(25);
     expect(RFQ_SPECS.okx!.minNotionalUsd).toBe(1_000);
   });

@@ -137,10 +137,11 @@ export const RFQ_SPECS: Partial<Record<Venue, RfqSpec>> = {
     takerFee: 'zero',
     access: 'enable RFQ on the account first',
   },
-  // docs trading/rfq: each leg ≥ 100 × the instrument's minimum_amount (live 2026-12-25: BTC 0.01, ETH 0.1, NVDA/ANT/ZEC 1).
+  // docs trading/rfq state no RFQ minimum: "100 × minimum_amount" is the block-trade rule. Public single-leg RFQ fills go
+  // down to 0.01 BTC, 0.1 ETH, 2 NVDA (2026-12-26, row 124).
   // RFQ fills pay the taker notional rate plus a $0.5 base per trade: the book model (+$0.5 per order) stands in.
   derive: {
-    minContracts: (u) => 100 * (u === 'BTC' ? 0.01 : u === 'ETH' ? 0.1 : 1),
+    minContracts: () => null,
     takerFee: 'book',
     access: 'session key with trade:rfq for the asset',
   },
