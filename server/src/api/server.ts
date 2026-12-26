@@ -8,7 +8,7 @@ import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import type WebSocket from 'ws';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { honestTotalNetUsdc, isHeadlineProfitable, isTwoLegExecutable, type RfqPrint, type Signal, type SignalKpis, type VenueHealthSnapshot } from '@options-arb/shared';
+import { honestTotalNetUsdc, isHeadlineProfitable, isTwoLegExecutable, type RfqFlip, type RfqPrint, type Signal, type SignalKpis, type VenueHealthSnapshot } from '@options-arb/shared';
 import type { AppConfig } from '../config';
 import { findMakerQuoteHits } from '../alerts';
 import { flickerGapMs, summarizeStoredEpisodes } from '../episodes';
@@ -30,6 +30,7 @@ export interface ApiDeps {
   callputFills?: { latest(limit?: number): CallputFillRecord[]; lastError: string | null };
   contractWatch?: { snapshot(): { venue: string; values: Record<string, string>; lastPollAt: number | null; lastError: string | null } };
   listingWatch?: { snapshot(): ListingWatchSnapshot };
+  flips?: { latest(): { ts: number | null; flips: RfqFlip[]; lastError: string | null } };
   rfqPrints?: { list(underlying?: string | null): RfqPrint[]; lastPollAt: number | null; lastError: { derive: string | null; okx: string | null } };
 }
 
@@ -357,6 +358,9 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
     if (!(Number.isFinite(size) && size > 0 && size <= 100_000)) return reply.code(400).send({ error: 'size must be a positive number of contracts' });
     return orchestrator.rfqCandidates(underlying, size);
   });
+
+  // Flips on Derive (row 128), every underlying: the last cycle's result.
+  app.get('/api/rfq-flips', async () => deps.flips?.latest() ?? { ts: null, flips: [], lastError: 'disabled' });
 
   app.get('/api/rfq-prints', async (req, reply) => {
     const q = req.query as { underlying?: string };

@@ -292,6 +292,41 @@ export interface RfqCandidate {
   access: string;
 }
 
+/** A Derive book order far off its mark whose other side could be done by RFQ on Derive (rfqFlips.ts, row 128). An estimate, not a quote. */
+export interface RfqFlip {
+  pairKey: string;
+  underlying: string;
+  expiryDate: string;
+  expiryTs: number;
+  strike: number;
+  kind: OptionKind;
+  venue: 'derive';
+  /** sell_book: buy by RFQ, sell into the high bid. buy_book: buy the low ask, sell by RFQ. */
+  direction: 'sell_book' | 'buy_book';
+  bookPrice: number;
+  size: number;
+  mark: number;
+  /** Median mark of two or more other listed venues on the contract; null with fewer. */
+  othersMark: number | null;
+  /** The book order does not beat the other venues' marks: Derive's own mark may be what is off. Never alerted. */
+  markDisagrees: boolean;
+  rfqPriceEst: number;
+  /** fills: the worst recent single-leg RFQ fill of this contract, as a premium over mark. rough: a fixed 25% of mark. */
+  evidence: 'fills' | 'rough';
+  /** The contract's fills were looked up (a rough estimate without this may still change). */
+  evidenceRead: boolean;
+  fills: number;
+  lastFillTs: number | null;
+  /** RFQ price at which the flip nets zero after all fees (sell_book: most to pay; buy_book: least to take). */
+  priceToBeat: number;
+  /** After both legs' fees, at rfqPriceEst × size. */
+  totalNetUsdc: number;
+  /** Premium paid for the first leg, tied up until the second. */
+  cashUsdc: number;
+  /** The best other venue where the same contract also beats the book order (held to expiry instead). */
+  hedge: { venue: Venue; priceEff: number } | null;
+}
+
 /** One public RFQ / block fill leg (rfqPrints.ts, row 126). Anonymous: no wallet, account or tx hash is read into it. */
 export interface RfqPrint {
   venue: 'derive' | 'okx';

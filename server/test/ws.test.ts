@@ -388,6 +388,20 @@ describe('/api/health', () => {
   });
 });
 
+describe('/api/rfq-flips (row 128)', () => {
+  it('serves the last result, and says when the watcher is off', async () => {
+    const latest = { ts: 5, flips: [], lastError: null };
+    for (const [flips, want] of [[{ latest: () => latest }, latest], [undefined, { ts: null, flips: [], lastError: 'disabled' }]] as const) {
+      const app = await buildServer({ cfg, orchestrator: stubOrchestrator(), storage, flips });
+      try {
+        expect((await app.inject({ url: '/api/rfq-flips' })).json()).toEqual(want);
+      } finally {
+        await app.close();
+      }
+    }
+  });
+});
+
 describe('/api/rfq-candidates (row 125)', () => {
   it('passes the underlying and size through, defaults the size to 10, and refuses a bad size or an unknown underlying', async () => {
     const orch = stubOrchestrator();

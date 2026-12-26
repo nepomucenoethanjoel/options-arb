@@ -58,7 +58,7 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 - **ANT (Anthropic, Nasdaq since 2026-11-19; row 102):** listed ~2026-11-22, expiries 21:00 UTC
   (16:00 ET); index tracks Hyperliquid's `xyz:ANT` oracle within ~0.1% (Block Scholes feed). The
   2026-12-04 settlement (125.51) matched a 2–5-min closing average of the Nasdaq price — consistent
-  with the NVDA rule. Not in Derive's docs. RFQs take up to 5 legs, ≥ 100 contracts per leg.
+  with the NVDA rule. Not in Derive's docs. RFQs take up to 5 legs, no minimum stated (row 124).
 - **Gaps:** ANT (inferred above) and XAUT settlement undocumented. US500/US100 are not mapped
   to SPYX/QQQX (futures carry + token gap, rows 94–95).
 
@@ -271,7 +271,7 @@ The app never sends an RFQ (no keys); the RFQ tab only says what price one would
 |---|---|---|---|---|
 | Hypercall | none stated; 1-10 legs; v1 quotes firm 30 s, all-or-nothing | 0% | RFQ v2: listed accounts during rollout | docs RFQ v2, venue-rules/fees |
 | Paradex | ≥ the largest leg's block minimum: BTC 0.001, ETH 0.1, HYPE 1 (others not stated); ≤ 25 legs | 0% (makers pay the maker fee) | enable RFQ on the account (`/account/paradigm/enable`) | docs rfq-create, trading-fees |
-| Derive | each leg ≥ 100 × `minimum_amount` (live: BTC 0.01, ETH 0.1, NVDA/ANT/ZEC 1 → 1 / 10 / 100); RFQ open 30 min by default | taker notional rate on both sides + $0.5 base per trade | session key with `trade:rfq:<asset>` | docs trading/rfq, reference/fees, live `get_all_instruments` |
+| Derive | none stated (100 × `minimum_amount` per leg is the *block trade* rule); fills seen from 0.01 BTC, 0.1 ETH, 2 NVDA; RFQ open 30 min by default | taker notional rate on both sides + $0.5 base per trade | session key with `trade:rfq:<asset>` | docs trading/rfq, reference/fees, live `get_all_instruments` |
 | OKX | absolute notional ≥ US$1,000 (one regional page: US$10,000); ≤ 15 legs, ≤ 100 named counterparties | not stated | block trading on the account | help "Building RFQs", "Block trading basics" |
 | Deribit | options blocks ≥ 25 BTC / 250 ETH | not read | API key with `block_rfq` scope; anonymous needs ≥ 5 makers | help-centre figures via search (the page refuses automated reads); API create_block_rfq |
 | Coincall | not stated; block-trade request endpoints exist | not stated | block-trade access | API docs; its "public" RFQ-trades endpoint answers `token auth fail` |
@@ -283,6 +283,9 @@ and index at the fill — plus the wallet, subaccount and tx hash, which the app
 on 2026-12-25. OKX `GET /api/v5/rfq/public-trades` lists blocks (legs with instId, side, sz in contracts, px; `inverse`
 families price in coin) — 100 blocks covered 22 h; no mark. First local read: Derive requester buys filled a median +0.7% over
 mark on BTC, +11% on ETH, +13% on NVDA (weekend, thin); sells near mark.
+
+Flips on Derive (row 128): a book order far off its mark whose other side could be done by RFQ on Derive itself. Read by
+contract, `get_trade_history` hides an RFQ's other legs; read at the fill's timestamp across the currency, it shows them all.
 
 ## Not integrated
 

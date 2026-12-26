@@ -617,6 +617,11 @@ export class Orchestrator extends EventEmitter {
     };
   }
 
+  /** What pricing a leg outside the engine needs, as the last cycle had it (rfqFlips.ts). */
+  pricing(): { fees: Partial<Record<Venue, VenueFeeModel>>; spots: Record<string, number | null>; staleQuoteMs: number } {
+    return { fees: feeModels(this.feeConfig()), spots: this.latest?.spots ?? {}, staleQuoteMs: this.staleQuoteMs() };
+  }
+
   private rfqCache: { ts: number; key: string; out: RfqCandidate[] }[] = [];
 
   /** Manual-RFQ candidates (rfqCandidates.ts, row 125) on the last cycle's rows: computed on request, cached per cycle. */

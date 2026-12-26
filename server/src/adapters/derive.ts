@@ -275,6 +275,16 @@ export class DeriveAdapter implements OptionsVenueAdapter {
     return this.publicClient.call('public/get_trade_history', { currency, instrument_type: 'option', page_size: pageSize });
   }
 
+  /** One option's public fills, newest first (rfqFlips.ts, row 128). An RFQ's other legs are not in it. Carries wallets. */
+  instrumentTradeHistory(instrumentId: string): Promise<unknown> {
+    return this.publicClient.call('public/get_trade_history', { instrument_name: instrumentId, page_size: 100 });
+  }
+
+  /** A currency's public option fills at one timestamp: every leg of an RFQ filled then (row 128). Carries wallets. */
+  optionTradesAt(currency: string, ts: number): Promise<unknown> {
+    return this.publicClient.call('public/get_trade_history', { currency, instrument_type: 'option', from_timestamp: ts, to_timestamp: ts, page_size: 100 });
+  }
+
   getHealth(): VenueHealth {
     return this.health.snapshot();
   }
