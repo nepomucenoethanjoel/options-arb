@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 626 tests (incl. a golden
+1. **The verification stack is load-bearing.** 631 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -132,6 +132,8 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
   `server/src/rfqFlips.ts` (row 128) lists Derive book orders far off the mark whose other side could be done by RFQ on Derive, at a price
   estimated from that contract's own single-leg RFQ fills; it runs on the orchestrator's `cycle` event, off the cycle's stack →
   `/api/rfq-flips`, `FlipsSection.tsx`, and one `🔁 DERIVE FLIP` notice (`FLIP_ALERT_MIN_USDC`, 50) — the only alert of this tab.
+  Alerted only when `weak` is empty: 2+ fills, no other venue's mark against it, neighbouring strikes not past their marks too, and the minimum
+  reached on the size makers filled. Do not loosen these without a real quote: an alerted $49.31 estimate was quoted $21.00 (2026-12-26).
 - `server/src/priceAlerts.ts` — `PRICE_ALERTS` level notices on each cycle's spot (owner's position levels); informational, through `Alerter.notify`.
 - `server/src/olivePools.ts` — sweeps every Olive market for free pool capacity → `/api/olive-pools`, alerts when a hedgeable untracked pool is funded.
 - `server/src/callputRecorder.ts` — records every Callput request/fill on Base with the feed's leg quotes at request time → `DATA_DIR/callput-fills.jsonl`, `/api/callput-fills` (row 88). Informational, like the pool watcher.

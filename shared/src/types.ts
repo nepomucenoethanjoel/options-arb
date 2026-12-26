@@ -293,6 +293,13 @@ export interface RfqCandidate {
 }
 
 /** A Derive book order far off its mark whose other side could be done by RFQ on Derive (rfqFlips.ts, row 128). An estimate, not a quote. */
+/**
+ * Why a flip is not alerted (row 128): under two single-leg RFQ fills in 48 h, another venue's mark that says it does
+ * not pay, most nearby Derive strikes past their own mark too (the mark is off, not the order), or too little profit
+ * at the size makers really filled.
+ */
+export type FlipWeakness = 'few_fills' | 'other_mark' | 'neighbours' | 'small_size';
+
 export interface RfqFlip {
   pairKey: string;
   underlying: string;
@@ -306,10 +313,12 @@ export interface RfqFlip {
   bookPrice: number;
   size: number;
   mark: number;
-  /** Median mark of two or more other listed venues on the contract; null with fewer. */
-  othersMark: number | null;
-  /** The book order does not beat the other venues' marks: Derive's own mark may be what is off. Never alerted. */
-  markDisagrees: boolean;
+  /** The other venue's mark least in the flip's favour; null when no other venue marks the contract. */
+  otherMark: { venue: Venue; mark: number } | null;
+  /** Nearby Derive strikes (same expiry and type) with an order on this side, and how many are past their own mark. */
+  neighbours: { past: number; quoted: number };
+  /** Empty = strong enough to alert. */
+  weak: FlipWeakness[];
   rfqPriceEst: number;
   /** fills: the worst recent single-leg RFQ fill of this contract, as a premium over mark. rough: a fixed 25% of mark. */
   evidence: 'fills' | 'rough';
@@ -321,6 +330,11 @@ export interface RfqFlip {
   priceToBeat: number;
   /** After both legs' fees, at rfqPriceEst × size. */
   totalNetUsdc: number;
+  /** What makers filled on this side in the last 48 h, up to the order's size, and the net on that much (null with no fill). */
+  testedSize: number;
+  testedNetUsdc: number | null;
+  /** buy_book: Derive's best bid, where the option could be sold back if no maker answers. Null for sell_book or no bid. */
+  exitPrice: number | null;
   /** Premium paid for the first leg, tied up until the second. */
   cashUsdc: number;
   /** Both orders' fixed fees, inside totalNetUsdc. */
