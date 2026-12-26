@@ -3,6 +3,7 @@ import { RFQ_SPECS, VENUE_ORDER, type RfqCandidate, type RfqPrintSummary } from 
 import { fetchRfqCandidates, fetchRfqPrints, type RfqPrintsResponse } from '../api';
 import { fmtSize, num, usd } from '../format';
 import { venueLabel } from '../venues';
+import { FlipsSection } from './FlipsSection';
 
 const SIZE_KEY = 'options-arb.rfqSize';
 
@@ -66,6 +67,7 @@ export function RfqPanel({ underlying, onSelect }: { underlying: string; onSelec
   const rows = (data?.candidates ?? []).filter((c) => !onlyMeets || c.meetsMinimum !== false);
   return (
     <div className="parity rfq">
+      <FlipsSection onSelect={onSelect} />
       <p className="muted small">
         Prices to beat if a maker fills at the venue's mark — not quotes. Each row is one leg on another venue's screen (executable
         now, after its fee) and one leg to request on an RFQ venue. A maker's answer at or better than <b>Price to beat</b> nets

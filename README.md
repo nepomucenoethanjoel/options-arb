@@ -119,6 +119,7 @@ generic webhook. `ALERTS_ENABLED=true` turns them on;
 | **Olive pools** | a hedgeable Olive market the app doesn't track gets free capacity | `OLIVE_POOL_WATCH`, `OLIVE_POOL_ALERT_USD` |
 | **Contract admin** | Hypercall's contract code, upgrade owners, timelock delay or admin-multisig signers/threshold change, or the multisig executes transactions; the snapshot is kept in `DATA_DIR`, so changes while the box was down are reported | `CONTRACT_WATCH` (on when Hypercall is a venue), `CONTRACT_WATCH_MS` (120000), `CONTRACT_WATCH_SAFE_NONCE`, `HYPEREVM_RPC_URL` |
 | **Listings & vol gaps** | 🆕 a watched venue (Derive, Hypercall, Deribit, OKX, Gate) lists options on a new underlying — with which other venues list it and whether it's tracked; 📅 a tracked underlying's expiry gets listed on a second venue at the same time; 📐 on one shared expiry, one venue's bids sit above another's asks across several near-money strikes by a wide vol margin for several cycles (the ANT shape); current gaps at `/api/listing-watch` (`?all=1` every crossing) | `LISTING_WATCH`, `LISTING_WATCH_VENUES`, `LISTING_WATCH_MS` (30 min), `VOL_GAP_MIN_STRIKES` (3), `VOL_GAP_MIN_VOLS` (15), `VOL_GAP_MIN_CROSS_PCT` (15), `VOL_GAP_SUSTAIN_CYCLES` (4), `VOL_GAP_COOLDOWN_MIN` (360) |
+| **Derive flips** | 🔁 a Derive book order far off its mark could be closed at once by an RFQ on Derive, for about `FLIP_ALERT_MIN_USDC` or more after fees at a price estimated from recent RFQ fills; present two cycles running, once an hour per contract. Not a quote |
 | **Lasting gaps** | ⏳ a clean, executable venue pair has stayed open (short absences joined) for the minimum time and peaked at the minimum total — once per run, grouped by cause (index drift, Olive AMM vol, RFQ maker, book far off its mark, book gap) × underlying × route; a route that keeps coming back posts again only after the re-alert window, every run listed and counted; open and recently ended runs at `/api/lasting` and the Lasting tab, saved across restarts (row 110); an RFQ maker run posts after 2 min, and a run peaking at $250+ posts on its second cycle | `LASTING_ALERTS`, `LASTING_ALERT_MIN_MINUTES` (5), `LASTING_ALERT_MIN_USDC` (25), `LASTING_REALERT_MINUTES` (60), `LASTING_MAKER_ALERT_MIN_MINUTES` (2), `LASTING_ALERT_INSTANT_USDC` (250) |
 | **Price levels** | an underlying's cycle spot (the first venue index — Derive's where listed) crosses a level you set, e.g. near a position's danger zone; once per crossing, re-armed after a move back | `PRICE_ALERTS` (e.g. `ANT>=150,ANT>=165:close the calls,ANT<=100`), `PRICE_ALERT_REARM_PCT` (1) |
 
@@ -130,7 +131,7 @@ generic webhook. `ALERTS_ENABLED=true` turns them on;
 | Best venue | Cheapest place to buy / richest to sell each contract after fees |
 | Vol by venue | Each venue's IV vs the cross-venue median; smile and calendar flags |
 | Parity | Conversions / reversals hedged with Deribit futures (informational) |
-| RFQ | Where a manual RFQ could complete a trade: one leg on another venue's screen, one to request on an RFQ venue, the price the RFQ must beat (as if a maker filled at that venue's mark), and each venue's RFQ minimum and access needs, next to the public RFQ fills of the last 24 h (Derive with the mark at the fill, OKX blocks) — the app sends nothing (rows 125-126) |
+| RFQ | Flips on Derive (a book order far off its mark, the other side by RFQ there), then where a manual RFQ could complete a trade: one leg on another venue's screen, one to request on an RFQ venue, the price the RFQ must beat (as if a maker filled at that venue's mark), and each venue's RFQ minimum and access needs, next to the public RFQ fills of the last 24 h (Derive with the mark at the fill, OKX blocks) — the app sends nothing (rows 125-126) |
 | Positions | Your hedged pairs on Hypercall and Derive: edge locked at entry, what closing both legs now nets, each venue's liquidation level; alerts in this browser while it is open (wallets stay in the browser, row 120) |
 | Analysis | Smile and term structure |
 | Gaps | How often and how long gaps actually lasted (episodes) |
@@ -174,6 +175,7 @@ All settings are environment variables — the full list with comments is in
 | `HYPERCALL_FEE_BPS` | Hypercall fee, bp of notional (0 while waived; published 6.5) |
 | `CALLPUT_EXECUTION_FEE_ETH` / `CALLPUT_RECORDER` / `CALLPUT_RPC_URL` | Callput keeper fee, fill recorder, Base RPC |
 | `RFQ_PRINTS` | Public RFQ / block fills (Derive, OKX) on the RFQ tab, read once a minute (default on) |
+| `FLIP_ALERT_MIN_USDC` | Derive-flip notices at this estimated total (50; 0 = off; needs `RFQ_PRINTS`) |
 | `ALERTS_ENABLED`, `DISCORD_WEBHOOK_URL`, `ALERT_*`, `MAKER_ALERT_*` | Alerts (above) |
 
 ## Operations

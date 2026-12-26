@@ -12,6 +12,7 @@ import { ParadexAdapter } from './adapters/paradex';
 import { AevoAdapter } from './adapters/aevo';
 import { OlivePoolWatcher } from './olivePools';
 import { CallputRecorder } from './callputRecorder';
+import { FlipWatch } from './rfqFlips';
 import { RfqPrints } from './rfqPrints';
 import { OliveAdapter } from './adapters/olive';
 import { OliveRealtimeClient } from './adapters/olive/realtime';
@@ -101,7 +102,18 @@ async function main(): Promise<void> {
         pairKeyFor: (venue, id) => orchestrator.pairKeyFor(venue, id),
       })
     : null;
-  const app = await buildServer({ cfg, orchestrator, storage, olive, olivePools: olivePools ?? undefined, callputFills: callputFills ?? undefined, contractWatch: contractWatch ?? undefined, listingWatch: listingWatch ?? undefined, rfqPrints: rfqPrints ?? undefined });
+  const flips = cfg.rfqPrints ? new FlipWatch({ source: derive, alertMinUsdc: cfg.flipAlertMinUsdc, notify: (t) => alerter.notify(t) }) : null;
+  if (flips) {
+    // After the cycle's broadcast, off its stack: a slow fills read never holds a cycle.
+    orchestrator.on('cycle', () => {
+      setImmediate(() => {
+        flips.observe(orchestrator.fullRows.values(), orchestrator.pricing()).catch((err) => {
+          console.warn('[flips] failed:', err instanceof Error ? err.message : err);
+        });
+      });
+    });
+  }
+  const app = await buildServer({ cfg, orchestrator, storage, olive, olivePools: olivePools ?? undefined, callputFills: callputFills ?? undefined, contractWatch: contractWatch ?? undefined, listingWatch: listingWatch ?? undefined, rfqPrints: rfqPrints ?? undefined, flips: flips ?? undefined });
 
   await app.listen({ port: cfg.port, host: cfg.host });
   console.log(`[options-arb] API + WS listening on http://${cfg.host}:${cfg.port}`);

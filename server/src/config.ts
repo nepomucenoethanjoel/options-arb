@@ -84,6 +84,8 @@ export interface AppConfig {
   callputRecorder: boolean;
   /** Public RFQ / block fills from Derive and OKX (rfqPrints.ts, row 126), in memory. */
   rfqPrints: boolean;
+  /** Derive-flip notices at this estimated total, USDC (rfqFlips.ts, row 128); 0 = off. */
+  flipAlertMinUsdc: number;
   /** Hypercall contract admin-change watcher (contractWatch.ts, row 103). */
   contractWatch: boolean;
   contractWatchMs: number;
@@ -328,6 +330,7 @@ export function loadConfig(): AppConfig {
     callputFeedUrl: str('CALLPUT_FEED_URL', 'https://app.callput.app/snapshots/base/market-data.json'),
     callputRecorder: bool('CALLPUT_RECORDER', extraVenues.includes('callput')),
     rfqPrints: bool('RFQ_PRINTS', true),
+    flipAlertMinUsdc: num('FLIP_ALERT_MIN_USDC', 50),
     contractWatch: bool('CONTRACT_WATCH', extraVenues.includes('hypercall')),
     contractWatchMs: num('CONTRACT_WATCH_MS', 120000),
     contractWatchSafeNonce: bool('CONTRACT_WATCH_SAFE_NONCE', true),

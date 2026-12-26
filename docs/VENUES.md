@@ -284,6 +284,9 @@ on 2026-12-25. OKX `GET /api/v5/rfq/public-trades` lists blocks (legs with instI
 families price in coin) — 100 blocks covered 22 h; no mark. First local read: Derive requester buys filled a median +0.7% over
 mark on BTC, +11% on ETH, +13% on NVDA (weekend, thin); sells near mark.
 
+Flips on Derive (row 128): a book order far off its mark whose other side could be done by RFQ on Derive itself. Read by
+contract, `get_trade_history` hides an RFQ's other legs; read at the fill's timestamp across the currency, it shows them all.
+
 ## Not integrated
 
 - **Panoptic:** perpetual options (streaming premium, no expiry) — their
