@@ -1,6 +1,7 @@
 import { NON_EXECUTABLE_FLAGS, VENUE_ORDER, VENUE_SPECS, type FutureQuote, type MatchRow, type ParitySignal, type Venue } from '@options-arb/shared';
 import { effectivePrices } from './bestVenue';
 import type { VenueFeeModel } from './fees';
+import { capitalDragUsd } from './margin';
 
 /** Deribit futures taker fee, fraction of notional — taker_commission 0.00035 on every
  *  BTC/ETH future (get_instruments, live 2026-10-29; DATA_SOURCES row 49). */
@@ -14,6 +15,8 @@ export interface ParityContext {
   now: number;
   staleQuoteMs: number;
   capitalBorrowRateApr: number;
+  /** No drag on trades expiring within this many days (row 127). */
+  capitalFreeDays?: number;
   nearExpiryDays: number;
   /** Venues the user cannot trade; a hedge there adds reference_venue. */
   referenceVenues?: Venue[];
@@ -52,7 +55,7 @@ const minSize = (a: number | null, b: number | null): number | null => (a == nul
  * Option prices are per-contract after fees (effectivePrices); the future
  * pays taker + delivery. Drag = the short option's collateral (put: K, call:
  * spot — conservative, as the pair engine) plus any net premium paid, at the
- * capital rate to expiry. Every row carries hedge_size_unverified (future
+ * capital rate to expiry (none within capitalFreeDays). Every row carries hedge_size_unverified (future
  * sizes are not read), so parity is informational — never headline; a hedge
  * on a reference venue adds reference_venue. AMM legs add fill_model_skipped (their
  * own price impact is not priced here), which keeps them out of episodes.
@@ -81,7 +84,7 @@ export function computeParity(rows: MatchRow[], futures: FutureQuote[], ctx: Par
     if (ctx.referenceVenues?.includes(fut.venue)) baseFlags.push('reference_venue');
     if (tau * 365 < ctx.nearExpiryDays) baseFlags.push('near_expiry');
     const emit = (strategy: ParitySignal['strategy'], cs: Side, ps: Side, futPrice: number, locked: number, premium: number, collateral: number) => {
-      const capital = (collateral + Math.max(0, -premium)) * ctx.capitalBorrowRateApr * tau;
+      const capital = capitalDragUsd(collateral + Math.max(0, -premium), ctx.capitalBorrowRateApr, tau, ctx.capitalFreeDays);
       const net = locked + premium - capital;
       const size = minSize(cs.size, ps.size);
       const legVenues = new Set([cs.venue, ps.venue]);

@@ -168,7 +168,16 @@ export function DetailPanel({
                 </div>
               )}
               <div><span className="k">− Fees + gas</span><span className="v mono">{usd(signal.costsUsdc)}</span></div>
-              <div><span className="k">− Collateral drag</span><span className="v mono">{usd(signal.capitalCostUsdc)}</span></div>
+              <div>
+                <span className="k">− Capital cost</span>
+                <span
+                  className="v mono"
+                  title="Not a fee: what the cash locked until expiry could have earned elsewhere. Left out of trades close to expiry (CAPITAL_FREE_DAYS)"
+                >
+                  {usd(signal.capitalCostUsdc)}
+                  {signal.capitalCostUsdc === 0 && (signal.capitalUsdc ?? 0) > 0 && <span className="muted small"> (not charged: close to expiry)</span>}
+                </span>
+              </div>
               <div>
                 <span className="k">= Net / contract</span>
                 <span className={`v mono ${signal.netAfterCapitalUsdc != null && signal.netAfterCapitalUsdc >= 0 ? 'pos-val' : 'neg-val'}`}>

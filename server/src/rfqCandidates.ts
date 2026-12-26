@@ -1,4 +1,4 @@
-import { RFQ_SPECS, VENUE_ORDER, VENUE_SPECS, pairCapitalUsd, type MatchRow, type RfqCandidate, type Venue } from '@options-arb/shared';
+import { RFQ_SPECS, VENUE_ORDER, VENUE_SPECS, capitalDragUsd, pairCapitalUsd, type MatchRow, type RfqCandidate, type Venue } from '@options-arb/shared';
 import { effectivePrices } from './signals/bestVenue';
 import type { VenueFeeModel } from './signals/fees';
 
@@ -13,6 +13,8 @@ export interface RfqContext {
   now: number;
   staleQuoteMs: number;
   capitalBorrowRateApr: number;
+  /** No drag on trades expiring within this many days (row 127). */
+  capitalFreeDays?: number;
   capitalBasis: 'margin' | 'collateral';
   /** Contracts the owner would trade. */
   size: number;
@@ -25,7 +27,7 @@ export interface RfqContext {
  * Manual-RFQ helper (row 125): for each contract, a leg the owner could RFQ on an RFQ venue (RFQ_SPECS) against a
  * leg executable now on another venue's screen, priced as if the maker filled at the RFQ venue's mark. The screen
  * leg uses `effectivePrices` (stale, cutoff, shortability, per-contract fee); the capital drag is the signal
- * engine's (`pairCapitalUsd` × borrow rate × τ). A route the RFQ venue's own screen already fills at size is left
+ * engine's (`pairCapitalUsd` → `capitalDragUsd`). A route the RFQ venue's own screen already fills at size is left
  * to the profit table. Never a quote: the helper only says what price an RFQ would have to beat.
  */
 export function findRfqCandidates(rows: Iterable<MatchRow>, ctx: RfqContext): RfqCandidate[] {
@@ -76,7 +78,7 @@ export function findRfqCandidates(rows: Iterable<MatchRow>, ctx: RfqContext): Rf
                   underlying: row.underlying, kind: row.kind, spot, strike: row.strike, mark: shortMark, tauYears: tau, vol: shortIv ?? null,
                 })
               : collateral;
-          const drag = capitalUsdc * ctx.capitalBorrowRateApr * tau;
+          const drag = capitalDragUsd(capitalUsdc, ctx.capitalBorrowRateApr, tau, ctx.capitalFreeDays);
           const f = rfqFee(rfqSide);
           const netAtMark = rfqSide === 'buy' ? screenEff - (mark + f) - drag : mark - f - screenEff - drag;
           if (!(netAtMark > 0)) continue;

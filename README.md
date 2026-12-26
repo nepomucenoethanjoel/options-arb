@@ -169,6 +169,7 @@ All settings are environment variables — the full list with comments is in
 | `IV_SPREAD_THRESHOLD_VOLS` | Opportunity threshold in vol points (3) |
 | `OLIVE_FEE_NOTIONAL_BPS` / `OLIVE_FEE_PREMIUM_PCT` / `OLIVE_RATE_CURVE_SHAPE` | Olive fee and rate-curve config (5 bp, 10%, quadratic) |
 | `CAPITAL_BORROW_RATE_APR` | Capital charge rate (8%) |
+| `CAPITAL_FREE_DAYS` | Trades expiring within this many days carry no capital charge (14; 0 charges every trade) |
 | `CAPITAL_BASIS` | What the charge is on: `margin` (long premium + short initial margin, default) or `collateral` |
 | `HYPERCALL_FEE_BPS` | Hypercall fee, bp of notional (0 while waived; published 6.5) |
 | `CALLPUT_EXECUTION_FEE_ETH` / `CALLPUT_RECORDER` / `CALLPUT_RPC_URL` | Callput keeper fee, fill recorder, Base RPC |

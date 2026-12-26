@@ -80,6 +80,9 @@ describe('findRfqCandidates (row 125)', () => {
     const drag = 135 * 0.08 * (7 / 365); // collateral basis: a put locks K
     expect(c.capitalUsdc).toBe(135);
     expect(c.netAtMarkUsdc).toBeCloseTo(0.5 - drag, 4);
+    // 7 days out: inside a 14-day cutoff nothing is charged (row 127), the capital still shows.
+    const free = findRfqCandidates(rows, ctx({ capitalBorrowRateApr: 0.08, capitalFreeDays: 14 })).find((x) => x.rfqVenue === 'derive')!;
+    expect(free).toMatchObject({ capitalUsdc: 135, netAtMarkUsdc: 0.5 });
   });
 
   it("Derive's minimums follow 100 × minimum_amount", () => {

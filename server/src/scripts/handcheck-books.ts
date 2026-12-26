@@ -296,7 +296,7 @@ async function main() {
         ? hypercallShortMargin({ spot, strike: row.strike, kind: row.kind, tauYears: tau, vol: sellIv }).imUsd
         : standardShortInitialMargin(row.underlying, row.kind, spot, row.strike, exit);
   const capitalBase = cfg.capitalBasis === 'margin' && shortIm != null ? Math.max(0, entry ?? 0) + Math.min(shortIm, collateral) : collateral;
-  const capital = capitalBase * cfg.capitalBorrowRateApr * tau;
+  const capital = tau * 365 <= cfg.capitalFreeDays ? 0 : capitalBase * cfg.capitalBorrowRateApr * tau; // row 127
   const netAfterCapital = gross != null ? gross - (indexGap ?? 0) - costs - capital : null;
   // A quoted side with no published size (Callput) counts as size 0 — no clip total.
   const size = bq.ask != null && sq.bid != null ? Math.min(bq.askSize ?? 0, sq.bidSize ?? 0) : null;

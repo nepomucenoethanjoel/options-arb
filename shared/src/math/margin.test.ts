@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normCdf } from './bs';
-import { contractsForSigmas, hypercallShortMargin, markValue, planHedgedShort, standardShortMaintenanceMargin } from './margin';
+import { capitalDragUsd, contractsForSigmas, hypercallShortMargin, markValue, planHedgedShort, standardShortMaintenanceMargin } from './margin';
 
 const tau = 3.21 / 365;
 
@@ -76,5 +76,16 @@ describe('σ distance and touch odds', () => {
       expect(over.sigmas).toBeLessThan(k);
     }
     expect(contractsForSigmas(base, 5)).toBeLessThan(contractsForSigmas(base, 3));
+  });
+});
+
+describe('capitalDragUsd (row 127)', () => {
+  it('is free up to and including the cutoff, full simple interest after it', () => {
+    expect(capitalDragUsd(1000, 0.08, 14 / 365, 14)).toBe(0);
+    expect(capitalDragUsd(1000, 0.08, 14.01 / 365, 14)).toBeCloseTo((1000 * 0.08 * 14.01) / 365, 9);
+  });
+  it('charges every trade with no cutoff', () => {
+    expect(capitalDragUsd(1000, 0.08, 1 / 365)).toBeCloseTo(80 / 365, 9);
+    expect(capitalDragUsd(1000, 0.08, 1 / 365, 0)).toBeCloseTo(80 / 365, 9);
   });
 });

@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 603 tests (incl. a golden
+1. **The verification stack is load-bearing.** 606 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -85,7 +85,7 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
   maker-quote alert lane (`alerts.ts` `findMakerQuoteHits`, `MAKER_ALERT_*`, row 82).
 - Capital drag (`CAPITAL_BASIS=margin`, `shared/src/math/margin.ts`, row 108): long premium + the short's
   initial margin (Hypercall portfolio model; else Derive's standard margin), capped at full
-  collateral. The same file's `planHedgedShort` drives the drawer's position calculator
+  collateral; nothing on trades expiring within `CAPITAL_FREE_DAYS` (14, `capitalDragUsd`, row 127). The same file's `planHedgedShort` drives the drawer's position calculator
   (`web/src/components/PositionCalculator.tsx`): size, edge and liquidation level for selling on
   the pair's sell venue with the hedge on its buy venue, prefilled from the cycle's quotes; rows sized
   so liquidation sits 5σ / 4σ / 3σ away (`contractsForSigmas`, σ = IV·√T, touch odds 2·N(−σ)).

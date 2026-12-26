@@ -350,7 +350,7 @@ async function main() {
     cfg.capitalBasis === 'margin' && direction === 'buy_olive_sell_derive' && exit != null
       ? olivePremium + Math.min(standardShortInitialMargin(target.underlying, target.kind, spot, target.strike, exit), collateral)
       : collateral;
-  const capital = capitalBase * cfg.capitalBorrowRateApr * tau;
+  const capital = tau * 365 <= cfg.capitalFreeDays ? 0 : capitalBase * cfg.capitalBorrowRateApr * tau; // row 127
   const net = gross - costs;
   const netAfterCapital = net - capital;
 

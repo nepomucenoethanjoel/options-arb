@@ -59,6 +59,9 @@ describe('computeParity', () => {
     const rows = [row('call', K, { derive: quote('derive', fair('call', K)) }), row('put', K, { derive: quote('derive', fair('put', K)) })];
     const withDrag = computeParity(rows, [future], { ...ctx, capitalBorrowRateApr: 0.08 }).find((p) => p.strategy === 'conversion')!;
     expect(withDrag.capitalCostUsdc).toBeGreaterThanOrEqual(K * 0.08 * TAU - 1e-6);
+    const free = computeParity(rows, [future], { ...ctx, capitalBorrowRateApr: 0.08, capitalFreeDays: TAU * 365 + 1 }).find((p) => p.strategy === 'conversion')!;
+    expect(free.capitalCostUsdc).toBe(0); // row 127
+    expect(free.netPerUnitUsdc).toBeCloseTo(withDrag.netPerUnitUsdc + withDrag.capitalCostUsdc, 2);
     expect(computeParity(rows, [{ ...future, expiryTs: EXPIRY + 86_400_000 }], ctx)).toEqual([]);
   });
 });

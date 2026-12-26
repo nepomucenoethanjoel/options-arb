@@ -241,7 +241,9 @@ One month of hourly data (2026-10-22 → 11-21):
   best four (row 111): gap counts from before then undercount contracts quoted on many venues.
 - **Capital drag** is 8% a year on what the pair locks: the long premium plus the short
   venue's initial margin (Hypercall's portfolio model, else Derive's standard margin),
-  never more than full collateral (row 108).
+  never more than full collateral (row 108). It is an opportunity cost, not a fee. Since 2026-12-26
+  trades expiring within 14 days carry none (`CAPITAL_FREE_DAYS`, row 127): short-dated nets, totals
+  and gap counts from before then are lower by it, so don't compare them across that date.
 - **Matched pairs aren't risk-free:** both legs converge at expiry only if
   they settle on the same price. Each signal carries a settlement-basis
   estimate; venues settle on different averages (row 89: Callput vs Deribit
