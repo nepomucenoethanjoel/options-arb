@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { honestClipSize, honestTotalNetUsdc, orderFeesUsdc, type PairAlternative, type Signal, type Venue } from '@options-arb/shared';
+import { VENUE_SPECS, honestClipSize, honestTotalNetUsdc, orderFeesUsdc, payPerThousand, type PairAlternative, type Signal, type Venue } from '@options-arb/shared';
 import { classifyPair } from './episodes';
 
 /**
@@ -9,8 +9,13 @@ import { classifyPair } from './episodes';
  * Derive for days, a one-off Derive maker, Gate's options index stuck ~1% low for ~30 min, Olive's
  * AMM vol. Each contract × venue pair is a run that survives absences up to `joinMs` (the episode
  * summary's flicker join); it alerts once when it has lasted `minMs` and peaked at `minUsdc` (honest
- * total). Runs are labelled by what the flags say caused them, and one cycle's new runs are grouped per
- * incident (kind × underlying × venue pair) so a 40-contract index event is one message.
+ * total). Runs are labelled by what the flags say caused them.
+ *
+ * What posts is ranked by return, not size: BTC OKX → Hypercall gaps of ~$50 paid 0.11% on the capital they
+ * tie up, a $14 ZEC gap 1.7% (box, 2026-12-23..25). A run posts only while it pays `minPer1000Usdc` on $1,000
+ * and is worth `minNowUsdc` on this cycle — a gap that has faded since its peak waits — and the tab also lists
+ * the small gaps that pay that much. One notice per event (`eventKey`: one venue off in one direction on one
+ * underlying) per `realertMs`, sooner only for a run paying twice the best one already sent.
  *
  * A route that keeps coming back (one RFQ maker requoting: BTC Jan-8 34000P OKX → Hypercall ran 7 times in
  * ~2 h on 2026-12-16, 104 s to 19 min apart) posts again only after `realertMs`; every run still shows on the
@@ -22,14 +27,6 @@ import { classifyPair } from './episodes';
  * `instantUsdc` qualifies once seen on a second cycle — two cycles, so a one-cycle flash never posts.
  */
 export type IncidentKind = 'index_drift' | 'olive_iv' | 'maker_quote' | 'book_outlier' | 'book_gap';
-
-export const INCIDENT_LABEL: Record<IncidentKind, string> = {
-  index_drift: 'index drift',
-  olive_iv: 'Olive AMM vol',
-  maker_quote: 'RFQ maker quote',
-  book_outlier: 'book far off its mark',
-  book_gap: 'book gap',
-};
 
 const INCIDENT_NOTE: Record<IncidentKind, string> = {
   index_drift: "a leg's venue index is >0.5% off the other venues' — the gap closes when that index catches up",
@@ -74,6 +71,10 @@ export interface LastingRun {
   orderFeesUsdc?: number;
   peakSize?: number | null;
   peakCapitalPerContractUsdc?: number | null;
+  expiryTs?: number;
+  /** Best pay per $1,000 seen while the clip was worth `minNowUsdc`. */
+  bestPer1000Usdc?: number;
+  /** Posted, or held back because its route was posted within `realertMs`. */
   alerted: boolean;
   /** Qualifying runs on this route in the last 24 h, this one included (0 until it qualifies). */
   recurrence: number;
@@ -89,6 +90,29 @@ export interface LastingConfig {
   makerMinMs?: number;
   /** A run peaking at this honest total qualifies once seen on two cycles, whatever its age (0 = off). */
   instantUsdc?: number;
+  /** A run posts only while it pays this on $1,000 of capital (0 = off: peak totals alone decide)… */
+  minPer1000Usdc?: number;
+  /** …and its clip is worth this now. */
+  minNowUsdc?: number;
+}
+
+/** What the run pays now on $1,000 of capital, or on the whole clip when it needs less; null = capital unknown. */
+export function runPer1000(r: Pick<LastingRun, 'size' | 'honestUsdc' | 'capitalPerContractUsdc' | 'orderFeesUsdc'>): number | null {
+  return payPerThousand({ size: r.size, totalUsdc: r.honestUsdc, capitalPerContractUsdc: r.capitalPerContractUsdc, orderFeesUsdc: r.orderFeesUsdc });
+}
+
+/** The venue whose own price sets the event: Hypercall's one RFQ maker, else Olive's AMM; null = two order books. */
+function offVenue(r: Pick<LastingRun, 'buyVenue' | 'sellVenue'>): { venue: Venue; side: 'buy' | 'sell' } | null {
+  for (const venue of ['hypercall', 'olive'] as const) {
+    if (r.sellVenue === venue) return { venue, side: 'sell' };
+    if (r.buyVenue === venue) return { venue, side: 'buy' };
+  }
+  return null;
+}
+
+export function eventKey(r: Pick<LastingRun, 'underlying' | 'buyVenue' | 'sellVenue'>): string {
+  const off = offVenue(r);
+  return off ? `${r.underlying}|${off.side}|${off.venue}` : `${r.underlying}|${r.buyVenue}|${r.sellVenue}`;
 }
 
 export interface LastingSnapshot {
@@ -109,18 +133,30 @@ interface RouteHistory {
   qualifiedStarts: number[];
 }
 
+interface EventHistory {
+  lastAlertTs: number;
+  /** Best pay per $1,000 sent for the event within `realertMs`. */
+  bestPer1000Usdc: number | null;
+}
+
+/** A second notice for an event within `realertMs` needs a run paying this many times the best one sent. */
+const EVENT_OUTPAY = 2;
+
 /** What `toJSON` saves and `restore` reads (DATA_DIR/lasting.json). */
 export interface LastingState {
   v: 1;
   runs: LastingRun[];
   ended: Array<LastingRun & { endedTs: number }>;
   history: Array<[string, RouteHistory]>;
+  /** Absent in files saved before events existed. */
+  events?: Array<[string, EventHistory]>;
 }
 
 export class LastingWatch {
   private runs = new Map<string, LastingRun>();
   private ended: Array<LastingRun & { endedTs: number }> = [];
   private history = new Map<string, RouteHistory>();
+  private events = new Map<string, EventHistory>();
   /** Something worth saving changed since the last `toJSON`. */
   dirty = false;
 
@@ -130,15 +166,44 @@ export class LastingWatch {
     return this.cfg.realertMs ?? DEFAULT_REALERT_MS;
   }
 
+  private get minPer1000(): number {
+    return this.cfg.minPer1000Usdc ?? 0;
+  }
+
   private qualifies(r: LastingRun): boolean {
-    if (r.peakHonestUsdc < this.cfg.minUsdc) return false;
+    const paysEnough = this.minPer1000 > 0 && (r.bestPer1000Usdc ?? 0) >= this.minPer1000;
+    if (r.peakHonestUsdc < this.cfg.minUsdc && !paysEnough) return false;
     const age = r.lastSeenTs - r.startTs;
     const instant = this.cfg.instantUsdc ?? 0;
     if (instant > 0 && r.peakHonestUsdc >= instant && age > 0) return true;
     return age >= (r.kind === 'maker_quote' ? Math.min(this.cfg.makerMinMs ?? this.cfg.minMs, this.cfg.minMs) : this.cfg.minMs);
   }
 
-  /** Folds one cycle in; returns runs that qualified and have not been alerted (seen this cycle). */
+  /** Worth a notice on this cycle's values; unknown capital falls back to the total alone. */
+  private worthPosting(r: LastingRun): boolean {
+    if (this.minPer1000 <= 0) return true;
+    const pays = runPer1000(r);
+    return pays != null ? pays >= this.minPer1000 && r.honestUsdc >= (this.cfg.minNowUsdc ?? 0) : r.honestUsdc >= this.cfg.minUsdc;
+  }
+
+  /** Held back: the run's event was posted within realertMs, or its route was, and it does not outpay what was sent. */
+  private heldBack(r: LastingRun, ts: number): boolean {
+    const event = this.events.get(eventKey(r));
+    const pays = runPer1000(r);
+    if (event?.bestPer1000Usdc != null && pays != null && pays >= EVENT_OUTPAY * event.bestPer1000Usdc) return false;
+    const routeTs = this.history.get(r.key)?.lastAlertTs;
+    if (!r.alerted && routeTs != null && ts - routeTs < this.realertMs) {
+      r.alerted = true; // same route posted within realertMs: on the tab, not in the channel
+      this.dirty = true;
+    }
+    return r.alerted || (event != null && ts - event.lastAlertTs < this.realertMs);
+  }
+
+  private noteBest(r: LastingRun): void {
+    if (r.honestUsdc >= (this.cfg.minNowUsdc ?? 0)) r.bestPer1000Usdc = Math.max(r.bestPer1000Usdc ?? 0, runPer1000(r) ?? 0);
+  }
+
+  /** Folds one cycle in; returns runs that qualified, are worth a notice now and are not held back (seen this cycle). */
   observe(signals: Signal[], ts: number, moreRoutes?: ReadonlyMap<string, PairAlternative[]>): LastingRun[] {
     const seen = new Set<string>();
     for (const s of signals) {
@@ -168,11 +233,12 @@ export class LastingWatch {
             r.peakSize = p.size;
             r.peakCapitalPerContractUsdc = p.capitalUsdc ?? null;
           }
+          this.noteBest(r);
           if (r.recurrence > 0) this.dirty = true; // a qualified run's progress is saved too (throttled by the caller)
           continue;
         }
         if (r) this.close(r);
-        this.runs.set(key, {
+        const run: LastingRun = {
           key,
           pairKey: s.pairKey,
           underlying: s.underlying,
@@ -190,9 +256,12 @@ export class LastingWatch {
           orderFeesUsdc: orderFeesUsdc(p),
           peakSize: p.size,
           peakCapitalPerContractUsdc: p.capitalUsdc ?? null,
+          expiryTs: s.expiryTs,
           alerted: false,
           recurrence: 0,
-        });
+        };
+        this.noteBest(run);
+        this.runs.set(key, run);
       }
     }
     for (const r of [...this.runs.values()]) {
@@ -210,13 +279,8 @@ export class LastingWatch {
         r.recurrence = h.qualifiedStarts.length;
         this.dirty = true;
       }
-      if (r.alerted) continue;
-      const last = this.history.get(r.key)?.lastAlertTs;
-      if (last != null && ts - last < this.realertMs) {
-        r.alerted = true; // same route posted within realertMs: on the tab, not in the channel
-        this.dirty = true;
-        continue;
-      }
+      const posted = r.alerted && (this.history.get(r.key)?.lastAlertTs ?? -Infinity) >= r.startTs;
+      if (posted || !this.worthPosting(r) || this.heldBack(r, ts)) continue;
       due.push(r);
     }
     return due;
@@ -233,7 +297,13 @@ export class LastingWatch {
   markAlerted(keys: Iterable<string>, ts = Date.now()): void {
     for (const k of keys) {
       const r = this.runs.get(k);
-      if (r) r.alerted = true;
+      if (r) {
+        r.alerted = true;
+        const event = this.events.get(eventKey(r));
+        const sent = event && ts - event.lastAlertTs < this.realertMs ? event.bestPer1000Usdc : null;
+        const pays = runPer1000(r);
+        this.events.set(eventKey(r), { lastAlertTs: ts, bestPer1000Usdc: sent != null && pays != null ? Math.max(sent, pays) : (pays ?? sent) });
+      }
       this.routeHistory(k, ts).lastAlertTs = ts;
       this.dirty = true;
     }
@@ -253,11 +323,13 @@ export class LastingWatch {
       h.qualifiedStarts = h.qualifiedStarts.filter((t) => now - t <= ENDED_KEEP_MS);
       if (h.qualifiedStarts.length === 0 && (h.lastAlertTs == null || now - h.lastAlertTs > ENDED_KEEP_MS)) this.history.delete(k);
     }
+    for (const [k, e] of this.events) if (now - e.lastAlertTs > ENDED_KEEP_MS) this.events.delete(k);
     return {
       v: 1,
       runs: [...this.runs.values()],
       ended: this.ended.filter((e) => now - e.endedTs <= ENDED_KEEP_MS),
       history: [...this.history.entries()],
+      events: [...this.events.entries()],
     };
   }
 
@@ -267,6 +339,7 @@ export class LastingWatch {
     this.runs = new Map(state.runs.map((r) => [r.key, { ...r, recurrence: r.recurrence ?? 0 }]));
     this.ended = state.ended.map((e) => ({ ...e, recurrence: e.recurrence ?? 0 }));
     this.history = new Map(state.history);
+    this.events = new Map(Array.isArray(state.events) ? state.events : []);
   }
 
   snapshot(now: number): LastingSnapshot {
@@ -280,25 +353,23 @@ export class LastingWatch {
 }
 
 export interface Incident {
+  /** The best run's cause. */
   kind: IncidentKind;
   underlying: string;
-  buyVenue: Venue;
-  sellVenue: Venue;
   runs: LastingRun[];
 }
 
-/** One incident per kind × underlying × venue pair; best run first, incidents by best peak. */
+/** Best pay per $1,000 first; runs whose capital is unknown after them, by total. */
+const byPay = (a: LastingRun, b: LastingRun) => (runPer1000(b) ?? -Infinity) - (runPer1000(a) ?? -Infinity) || b.honestUsdc - a.honestUsdc;
+
+/** One incident per event; best run first, incidents by their best run. */
 export function groupIncidents(runs: LastingRun[]): Incident[] {
-  const by = new Map<string, Incident>();
-  for (const r of runs) {
-    const k = `${r.kind}|${r.underlying}|${r.buyVenue}|${r.sellVenue}`;
-    const g = by.get(k) ?? { kind: r.kind, underlying: r.underlying, buyVenue: r.buyVenue, sellVenue: r.sellVenue, runs: [] };
-    g.runs.push(r);
-    by.set(k, g);
-  }
-  const out = [...by.values()];
-  for (const g of out) g.runs.sort((a, b) => b.peakHonestUsdc - a.peakHonestUsdc);
-  return out.sort((a, b) => b.runs[0]!.peakHonestUsdc - a.runs[0]!.peakHonestUsdc);
+  const by = new Map<string, LastingRun[]>();
+  for (const r of runs) by.set(eventKey(r), [...(by.get(eventKey(r)) ?? []), r]);
+  return [...by.values()]
+    .map((g) => g.sort(byPay))
+    .sort((a, b) => byPay(a[0]!, b[0]!))
+    .map((g) => ({ kind: g[0]!.kind, underlying: g[0]!.underlying, runs: g }));
 }
 
 const minutes = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.round(ms / 60_000)} min`);
@@ -325,20 +396,44 @@ export function capitalNote(perContract: number | null | undefined, size: number
   return (capital != null ? ` · $${capital.toFixed(0)} capital` : '') + (apyPct != null ? ` · APY ${apyPct.toFixed(0)}%` : '');
 }
 
-export function formatIncident(g: Incident, now: number): string {
-  const top = g.runs.slice(0, 3).map(
-    (r) =>
-      `• ${r.pairKey} — now $${r.honestUsdc.toFixed(0)} (peak $${r.peakHonestUsdc.toFixed(0)})` +
-      `${r.netPerContractUsdc != null ? ` · $${r.netPerContractUsdc.toFixed(2)}/ctr` : ''}${r.size != null ? ` × ${r.size >= 10 ? r.size.toFixed(0) : r.size.toFixed(2)}` : ''}` +
-      capitalNote(r.capitalPerContractUsdc, r.size, r.roiApyPct) +
-      ` · open ${minutes(now - r.startTs)}` +
-      `${r.recurrence > 1 ? ` · ↻ run ${r.recurrence} in 24 h` : ''}`,
+const usd = (x: number) => `$${x.toLocaleString('en-US', x < 10 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })}`;
+const label = (v: Venue) => VENUE_SPECS[v]?.label ?? v;
+
+function untilExpiry(ms: number): string {
+  const d = ms / 86_400_000;
+  return d < 1 ? `${Math.max(1, Math.round(d * 24))} h` : `${d < 10 ? d.toFixed(1) : d.toFixed(0)} d`;
+}
+
+function formatRun(r: LastingRun, now: number, withRoute: boolean): string {
+  const capital = r.capitalPerContractUsdc != null && r.size != null ? r.capitalPerContractUsdc * r.size : null;
+  const pct = capital != null && capital > 0 ? (r.honestUsdc / capital) * 100 : null;
+  const per1000 = runPer1000(r);
+  return (
+    `• ${r.pairKey}${withRoute ? ` · ${label(r.buyVenue)} → ${label(r.sellVenue)}` : ''}: ${usd(r.honestUsdc)}` +
+    (capital != null && pct != null ? ` on ${usd(capital)} (${pct.toFixed(pct < 1 ? 2 : 1)}%)` : '') +
+    (capital != null && capital > 1000 && per1000 != null ? ` = ${usd(per1000)} per $1,000` : '') +
+    ` · open ${minutes(now - r.startTs)}` +
+    (r.expiryTs != null && r.expiryTs > now ? ` · expires in ${untilExpiry(r.expiryTs - now)}` : '') +
+    (r.recurrence > 1 ? ` · ↻ run ${r.recurrence} in 24 h` : '')
   );
-  const more = g.runs.length > 3 ? [`+ ${g.runs.length - 3} more contracts`] : [];
+}
+
+/** The event's 3 best contracts, each on its best route. */
+export function formatIncident(g: Incident, now: number): string {
+  const byContract = new Map<string, LastingRun>();
+  for (const r of g.runs) if (!byContract.has(r.pairKey)) byContract.set(r.pairKey, r);
+  const rows = [...byContract.values()];
+  const first = g.runs[0]!;
+  const oneRoute = g.runs.every((r) => r.buyVenue === first.buyVenue && r.sellVenue === first.sellVenue);
+  const off = offVenue(first);
+  const title =
+    oneRoute || off == null
+      ? `buy ${label(first.buyVenue)} → sell ${label(first.sellVenue)}`
+      : off.side === 'sell' ? `sell to ${label(off.venue)}` : `buy from ${label(off.venue)}`;
   return [
-    `⏳ LASTING GAP — ${INCIDENT_LABEL[g.kind]} · ${g.underlying} · buy ${g.buyVenue} → sell ${g.sellVenue}`,
-    ...top,
-    ...more,
+    `⏳ LASTING GAP — ${g.underlying} · ${title}`,
+    ...rows.slice(0, 3).map((r) => formatRun(r, now, !oneRoute)),
+    ...(rows.length > 3 ? [`+ ${rows.length - 3} more contracts`] : []),
     `why: ${INCIDENT_NOTE[g.kind]}`,
   ].join('\n');
 }

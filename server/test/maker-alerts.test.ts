@@ -117,6 +117,10 @@ describe('maker-quote lane — gating', () => {
     }];
     const hits = findMakerQuoteHits([best], rows(), lane, NOW);
     expect(hits.map((h) => h.key)).toEqual([`${PAIR}|okx>hypercall`]);
+    expect(hits[0]!.per1000Usdc).toBeNull();
+    // $3,200 a contract: $1,000 carries 0.31 of the 0.9, from the alternative's own capital.
+    best.alternatives[0]!.capitalUsdc = 3_200;
+    expect(findMakerQuoteHits([best], rows(), lane, NOW)[0]!.per1000Usdc).toBeCloseTo(138.4 * 0.31, 6);
   });
 
   it('a cheap single-maker ask works the other way round (buy the maker, sell the book)', () => {

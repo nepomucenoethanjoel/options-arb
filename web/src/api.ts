@@ -201,7 +201,7 @@ export interface LastingRunView {
 }
 
 export interface LastingResponse {
-  thresholds: { minMs: number; minUsdc: number; joinMs: number; realertMs?: number };
+  thresholds: { minMs: number; minUsdc: number; joinMs: number; realertMs?: number; minPer1000Usdc?: number; minNowUsdc?: number };
   open: LastingRunView[];
   ended: Array<LastingRunView & { endedTs: number }>;
 }
