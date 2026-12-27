@@ -413,9 +413,9 @@ export interface Signal {
    * both legs are European on the same underlying, so payoffs converge and
    * the price difference locks in (settlement basis aside). */
   edgeUsdc: number | null;
-  /** Part of edgeUsdc that is the two legs' index-level gap (wrapper_basis: the legs settle on different
-   * underlyings): exit minus the sell leg repriced at the buy leg's index at its own implied vol, floored at 0.
-   * Subtracted from netEdgeUsdc and everything after it. Null when the legs share an underlying. */
+  /** Part of edgeUsdc that is the two legs' settlement-level gap — different underlyings (wrapper_basis) or a
+   * USD price against a USDT one (row 129): the sell leg at its own level minus at the buy leg's, floored at 0.
+   * Subtracted from netEdgeUsdc and everything after it. Null when the legs settle on one price. */
   indexGapUsdc?: number | null;
   /** Gross edge minus the index gap and round-trip fees/gas per unit, USDC. */
   netEdgeUsdc: number | null;

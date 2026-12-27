@@ -8,6 +8,7 @@ import {
   type VenueHealth,
   type VenueMarketState,
   sampleSviSlice,
+  DERIVE_FUTURE_SETTLED,
 } from '@options-arb/shared';
 import { HealthTracker, RateLimiter, fetchWithTimeout } from '../util';
 
@@ -145,7 +146,7 @@ export function expiryDateToTs(expiryDate: string): number {
  * Hypercall's parity forward was ~7230 (row 105) — so a cross against a spot-settled venue is a
  * basis position, not an arbitrage.
  */
-export const DERIVE_FUTURE_SETTLED: ReadonlySet<string> = new Set(['US500', 'US100', 'WTI']);
+export { DERIVE_FUTURE_SETTLED };
 
 /** Map an abbreviated slim ticker into the normalized OptionQuote shape. */
 export function mapDeriveTicker(instrumentName: string, raw: RawTickerSlim, source: string): OptionQuote {

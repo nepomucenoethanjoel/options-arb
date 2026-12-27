@@ -1,4 +1,4 @@
-import { RFQ_SPECS, VENUE_ORDER, VENUE_SPECS, capitalDragUsd, pairCapitalUsd, type MatchRow, type RfqCandidate, type Venue } from '@options-arb/shared';
+import { RFQ_SPECS, VENUE_ORDER, VENUE_SPECS, capitalDragUsd, levelGapUsdc, pairCapitalUsd, usdtLevelRatio, type MatchRow, type RfqCandidate, type Venue } from '@options-arb/shared';
 import { effectivePrices } from './signals/bestVenue';
 import type { VenueFeeModel } from './signals/fees';
 
@@ -16,6 +16,8 @@ export interface RfqContext {
   /** No drag on trades expiring within this many days (row 127). */
   capitalFreeDays?: number;
   capitalBasis: 'margin' | 'collateral';
+  /** USD per USDT; unset = the USD/USDT settlement gap is not priced (row 129). */
+  usdtUsd?: number | null;
   /** Contracts the owner would trade. */
   size: number;
   /** Cushion per contract built into the price to beat, USDC. */
@@ -78,7 +80,13 @@ export function findRfqCandidates(rows: Iterable<MatchRow>, ctx: RfqContext): Rf
                   underlying: row.underlying, kind: row.kind, spot, strike: row.strike, mark: shortMark, tauYears: tau, vol: shortIv ?? null,
                 })
               : collateral;
-          const drag = capitalDragUsd(capitalUsdc, ctx.capitalBorrowRateApr, tau, ctx.capitalFreeDays);
+          // The USD/USDT settlement gap (row 129) is a cost of the route, like the drag.
+          const ratio = usdtLevelRatio(rfqSide === 'buy' ? rv : sv, sellVenue, row.underlying, ctx.usdtUsd);
+          const gap =
+            ratio != null && spot != null && spot > 0 && shortIv != null
+              ? levelGapUsdc({ kind: row.kind, strike: row.strike, tauYears: tau, vol: shortIv, buyLevel: spot * ratio, sellLevel: spot })
+              : 0;
+          const drag = capitalDragUsd(capitalUsdc, ctx.capitalBorrowRateApr, tau, ctx.capitalFreeDays) + gap;
           const f = rfqFee(rfqSide);
           const netAtMark = rfqSide === 'buy' ? screenEff - (mark + f) - drag : mark - f - screenEff - drag;
           if (!(netAtMark > 0)) continue;

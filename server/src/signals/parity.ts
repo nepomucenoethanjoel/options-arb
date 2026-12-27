@@ -1,4 +1,4 @@
-import { NON_EXECUTABLE_FLAGS, VENUE_ORDER, VENUE_SPECS, type FutureQuote, type MatchRow, type ParitySignal, type Venue } from '@options-arb/shared';
+import { NON_EXECUTABLE_FLAGS, VENUE_ORDER, VENUE_SPECS, levelGapUsdc, usdtLevelRatio, type FutureQuote, type MatchRow, type ParitySignal, type Venue } from '@options-arb/shared';
 import { effectivePrices } from './bestVenue';
 import type { VenueFeeModel } from './fees';
 import { capitalDragUsd } from './margin';
@@ -18,6 +18,8 @@ export interface ParityContext {
   /** No drag on trades expiring within this many days (row 127). */
   capitalFreeDays?: number;
   nearExpiryDays: number;
+  /** USD per USDT; unset = the USD/USDT settlement gap is not priced (row 129). */
+  usdtUsd?: number | null;
   /** Venues the user cannot trade; a hedge there adds reference_venue. */
   referenceVenues?: Venue[];
 }
@@ -26,6 +28,7 @@ interface Side {
   venue: Venue;
   price: number;
   size: number | null;
+  iv: number | null;
   flags: string[];
 }
 
@@ -37,8 +40,8 @@ function bestSides(row: MatchRow, ctx: ParityContext): { buy: Side | null; sell:
     const q = row.legs[v]?.quote;
     if (!q || (row.legs[v]?.strikeOffset ?? 0) !== 0) continue;
     const eff = effectivePrices(row, v, ctx);
-    if (eff.buyEff != null && (buy == null || eff.buyEff < buy.price)) buy = { venue: v, price: eff.buyEff, size: q.askSize ?? null, flags: eff.flags };
-    if (eff.sellEff != null && (sell == null || eff.sellEff > sell.price)) sell = { venue: v, price: eff.sellEff, size: q.bidSize ?? null, flags: eff.flags };
+    if (eff.buyEff != null && (buy == null || eff.buyEff < buy.price)) buy = { venue: v, price: eff.buyEff, size: q.askSize ?? null, iv: q.iv ?? null, flags: eff.flags };
+    if (eff.sellEff != null && (sell == null || eff.sellEff > sell.price)) sell = { venue: v, price: eff.sellEff, size: q.bidSize ?? null, iv: q.iv ?? null, flags: eff.flags };
   }
   return { buy, sell };
 }
@@ -59,6 +62,8 @@ const minSize = (a: number | null, b: number | null): number | null => (a == nul
  * sizes are not read), so parity is informational — never headline; a hedge
  * on a reference venue adds reference_venue. AMM legs add fill_model_skipped (their
  * own price impact is not priced here), which keeps them out of episodes.
+ * An option leg settling on a USDT price against the USD future (row 129) costs a reversal the level gap on
+ * that leg (short call, long put); a conversion's legs gain from it, which is never added.
  */
 export function computeParity(rows: MatchRow[], futures: FutureQuote[], ctx: ParityContext): ParitySignal[] {
   const futureByExpiry = new Map(futures.map((f) => [f.expiryTs, f]));
@@ -123,7 +128,13 @@ export function computeParity(rows: MatchRow[], futures: FutureQuote[], ctx: Par
     }
     if (c.sell && p.buy && fut.ask != null) {
       const fAsk = fut.ask + futFee(fut.ask);
-      emit('reversal', c.sell, p.buy, fAsk, K - fAsk, c.sell.price - p.buy.price, spot);
+      const gap = (kind: 'call' | 'put', leg: Side) => {
+        const [buy, sell] = kind === 'call' ? [fut.venue, leg.venue] : [leg.venue, fut.venue];
+        const ratio = usdtLevelRatio(buy, sell, call.underlying, ctx.usdtUsd);
+        if (ratio == null || leg.iv == null) return 0;
+        return levelGapUsdc({ kind, strike: K, tauYears: tau, vol: leg.iv, buyLevel: fut.ask! * ratio, sellLevel: fut.ask! });
+      };
+      emit('reversal', c.sell, p.buy, fAsk, K - fAsk - gap('call', c.sell) - gap('put', p.buy), c.sell.price - p.buy.price, spot);
     }
   }
   return out.sort((a, b) => b.netPerUnitUsdc - a.netPerUnitUsdc);

@@ -23,6 +23,7 @@ interface StackTrade {
   sellPrice: number;
   hedgePrice: number;
   feesPerContract: number;
+  levelGapPerContract: number;
 }
 
 /**
@@ -73,7 +74,7 @@ function AccountStack({ input, trade, custom, buyLabel, positions, memoKey }: { 
               return (
                 <tr key={n} className={n === custom ? 'calc-custom' : undefined}>
                   <td className="mono">{n.toLocaleString()}{label ? <span className="muted small"> {label}</span> : null}</td>
-                  <td className="mono">{usd((trade.sellPrice - trade.hedgePrice - trade.feesPerContract) * n, 0)}</td>
+                  <td className="mono">{usd((trade.sellPrice - trade.hedgePrice - trade.feesPerContract - trade.levelGapPerContract) * n, 0)}</td>
                   <td className="mono">{usd(trade.hedgePrice * n, 0)}</td>
                   <td className={`mono ${p.available < 0 ? 'neg-val' : ''}`}>{usd(p.available, 0)}</td>
                   <td className="mono">{liqText(l, spot)}</td>
@@ -131,6 +132,7 @@ export function PositionCalculator({ signal, row, now = Date.now() }: { signal: 
     sellPrice: signal.exitPriceUsdc!,
     hedgePrice: signal.entryPriceUsdc!,
     feesPerContract: signal.costsUsdc ?? 0,
+    levelGapPerContract: signal.indexGapUsdc ?? 0,
     contracts,
     capital,
   });
@@ -154,9 +156,9 @@ export function PositionCalculator({ signal, row, now = Date.now() }: { signal: 
   const priced = sell === 'hypercall' && account.account?.mode === 'portfolio' ? pricedUnderlying(account, signal.underlying, now, { vol: base.vol, tauYears }) : null;
   const stackInput: AccountUnderlyingInput | null = priced && priced.others.length === 0 ? { ...priced.input, sigmaVol: base.vol, sigmaTau: tauYears } : null;
   const stable = stackInput;
-  const trade: StackTrade = { kind: signal.kind, strike: signal.strike, tauYears, vol: base.vol, sellPrice: signal.exitPriceUsdc, hedgePrice: signal.entryPriceUsdc, feesPerContract: signal.costsUsdc ?? 0 };
+  const trade: StackTrade = { kind: signal.kind, strike: signal.strike, tauYears, vol: base.vol, sellPrice: signal.exitPriceUsdc, hedgePrice: signal.entryPriceUsdc, feesPerContract: signal.costsUsdc ?? 0, levelGapPerContract: signal.indexGapUsdc ?? 0 };
   // Time moves in quarter-hours here so a re-render alone doesn't redo the sizing search.
-  const stackKey = stackInput ? JSON.stringify([stackInput.legs.map((l) => [l.strike, l.kind, l.amount, l.vol, Math.round(l.tauYears * 8760 * 4)]), stackInput.spot, stackInput.equity, stackInput.imRequired, stackInput.mmRequired, trade.vol, trade.sellPrice, trade.hedgePrice, trade.feesPerContract, Math.round(tauYears * 8760 * 4)]) : '';
+  const stackKey = stackInput ? JSON.stringify([stackInput.legs.map((l) => [l.strike, l.kind, l.amount, l.vol, Math.round(l.tauYears * 8760 * 4)]), stackInput.spot, stackInput.equity, stackInput.imRequired, stackInput.mmRequired, trade.vol, trade.sellPrice, trade.hedgePrice, trade.feesPerContract, trade.levelGapPerContract, Math.round(tauYears * 8760 * 4)]) : '';
   const standalone = (children: ReactNode) =>
     stable ? (
       <details className="calc-standalone">
@@ -219,7 +221,7 @@ export function PositionCalculator({ signal, row, now = Date.now() }: { signal: 
       <div className="kv-grid">
         <div><span className="k">Sell / hedge price</span><span className="v mono">{usd(signal.exitPriceUsdc, 4)} / {usd(signal.entryPriceUsdc, 4)}</span></div>
         <div><span className="k">Quoted size (sell / hedge)</span><span className="v mono">{fmtSize(sq?.bidSize)} / {fmtSize(bq?.askSize)}</span></div>
-        <div><span className="k">Edge / contract after fees</span><span className="v mono">{usd(base.edgePerContract, 3)}</span></div>
+        <div><span className="k">Edge / contract after fees{signal.indexGapUsdc ? ' and index gap' : ''}</span><span className="v mono">{usd(base.edgePerContract, 3)}</span></div>
         <div><span className="k">Initial / maint. margin / ctr</span><span className="v mono" title={modelLabel}>{usd(base.imPerContract)} / {usd(base.mmPerContract)}</span></div>
         <div><span className="k">Capital / contract</span><span className="v mono" title="Hedge premium + fees + the short's initial margin, net of the sale's credit over its mark">{usd(base.capitalPerContract)}</span></div>
         <div><span className="k">Max contracts to open</span><span className="v mono">{max.toLocaleString()}</span></div>

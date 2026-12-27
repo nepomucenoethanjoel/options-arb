@@ -243,7 +243,7 @@ export interface AppConfig {
 }
 
 /**
- * Underlying → Olive market symbol where they differ: Olive lists tokenized
+ * Underlying → Olive market where the instruments differ (SKHY: same name, still the token): Olive lists tokenized
  * stocks (xStocks) and PAXG gold, the hedge venues list the stock / XAUT.
  * Different instruments — rows carry wrapper_basis (DATA_SOURCES row 63).
  */

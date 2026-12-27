@@ -31,6 +31,11 @@ describe('planHedgedShort', () => {
     expect(p.shortVenueDeposit).toBeCloseTo(23_000 - 600 * 3.278, 6);
     expect(p.edgePerContract).toBeCloseTo(0.3095, 9);
   });
+  it('takes the settlement-level gap off the edge only, not the capital (row 129)', () => {
+    const p = planHedgedShort({ ...base, levelGapPerContract: 0.1 })!;
+    expect(p.edgePerContract).toBeCloseTo(0.2095, 9);
+    expect(p.capitalPerContract).toBeCloseTo(planHedgedShort(base)!.capitalPerContract, 12);
+  });
   it('a short put liquidates on a fall: at the level, equity = maintenance', () => {
     const p = planHedgedShort(base)!;
     expect('spot' in p.liquidationNow).toBe(true);

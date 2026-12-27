@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HEADLINE_BLOCKING_FLAGS, isUsEquitySessionOpen, type Signal } from '@options-arb/shared';
 import { DEFAULT_OLIVE_SYMBOL_MAP } from '../src/config';
-import { underlyingFlags } from '../src/scheduler';
+import { isOliveWrapper, underlyingFlags } from '../src/scheduler';
 
 describe('NYSE session calendar', () => {
   it('open 09:30–16:00 New York on a regular weekday, across DST', () => {
@@ -51,6 +51,9 @@ describe('per-underlying headline blocks', () => {
     const [s] = underlyingFlags([sig()], 'TSLA', open, cfg);
     expect(s!.flags).toContain('wrapper_basis');
     expect(s!.alternatives![0]!.flags).not.toContain('wrapper_basis');
+    // Same name, still the token: Olive's SKHY reads Pyth's Crypto.SKHY (row 129).
+    expect(underlyingFlags([sig({ pairKey: 'SKHY-20270101-120-C' })], 'SKHY', open, cfg)[0]!.flags).toContain('wrapper_basis');
+    expect(isOliveWrapper(DEFAULT_OLIVE_SYMBOL_MAP, 'BTC')).toBe(false);
     expect(underlyingFlags([sig({ pairKey: 'XAUT-20261113-4000-C' })], 'XAUT', open, cfg)[0]!.flags).toContain('wrapper_basis');
   });
 

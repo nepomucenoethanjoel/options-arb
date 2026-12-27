@@ -187,6 +187,8 @@ export interface HedgedShortInput {
   hedgePrice: number;
   /** Both legs' fees per contract. */
   feesPerContract: number;
+  /** Settlement-level gap per contract (`Signal.indexGapUsdc`, row 129): off the edge, not a capital outlay. */
+  levelGapPerContract?: number;
   contracts: number;
   /** Total capital across both venues: the hedge is paid for first, the rest margins the short. */
   capital: number;
@@ -275,7 +277,7 @@ export function planHedgedShort(p: HedgedShortInput): HedgedShortPlan | null {
     mark,
     imPerContract: im,
     mmPerContract: mm,
-    edgePerContract: p.sellPrice - p.hedgePrice - p.feesPerContract,
+    edgePerContract: p.sellPrice - p.hedgePrice - p.feesPerContract - (p.levelGapPerContract ?? 0),
     capitalPerContract,
     maxContracts: capitalPerContract > 0 ? Math.max(0, Math.floor(p.capital / capitalPerContract)) : 0,
     shortVenueDeposit: deposit,

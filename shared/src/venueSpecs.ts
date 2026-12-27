@@ -12,6 +12,7 @@ export type QuoteKind =
   | 'rfq';
 
 export type SettlementAsset = 'USDC' | 'USDT' | 'underlying';
+export type SettlementQuote = 'USD' | 'USDT';
 
 /**
  * Static per-venue facts the engines need. Every value here is a venue
@@ -29,6 +30,11 @@ export interface VenueSpec {
   settlementAsset(kind: OptionKind, underlying: string): SettlementAsset;
   /** Settlement averaging window, hours (0 = single print); per underlying where the venue differs by product. */
   settlementWindowHours: number | ((underlying: string) => number);
+  /** Quote currency of the price the venue settles on (row 129); unset = 'USD'. USDT prices sit a few bps from
+   *  USD ones, so a USD × USDT pair pays that gap on the short leg. */
+  settlementQuote?(underlying: string): SettlementQuote;
+  /** The underlyings the venue settles on an assigned future, not on the spot index other venues use (row 95). */
+  settlesOnFuture?(underlying: string): boolean;
   /** The venue publishes no quote size (vault-filled requests): pairs carry
    *  `size_unknown` instead of `thin_book`, and their size is null, not 0. */
   sizeUnpublished?: boolean;
@@ -38,6 +44,11 @@ export interface VenueSpec {
 }
 
 const always = () => true;
+const usdtFor = (is: (underlying: string) => boolean) => (underlying: string): SettlementQuote => (is(underlying) ? 'USDT' : 'USD');
+const btcOrEth = (u: string) => u === 'BTC' || u === 'ETH';
+
+/** Derive products settled on an assigned future (docs settlement.md, row 95). */
+export const DERIVE_FUTURE_SETTLED: ReadonlySet<string> = new Set(['US500', 'US100', 'WTI']);
 
 export const VENUE_SPECS: Record<Venue, VenueSpec> = {
   // Docs settlement.md (row 95): crypto 30-min TWAP of spot to 08:00 UTC; NVDA a 2-min
@@ -49,15 +60,35 @@ export const VENUE_SPECS: Record<Venue, VenueSpec> = {
     tradingCutoffMs: 0,
     settlementAsset: () => 'USDC',
     settlementWindowHours: (u) => (u === 'US500' || u === 'US100' ? 30 / 3600 : u === 'NVDA' || u === 'WTI' ? 2 / 60 : 0.5),
+    settlesOnFuture: (u) => DERIVE_FUTURE_SETTLED.has(u),
     // Docs say RWA markets run 23/5; the public trade history shows NVDA options filling every day and hour (row 107).
     stockHours: 'always',
   },
   // An Olive option can be opened only while its expiry is more than one day away (docs
   // open-option "must exceed one day"; DATA_SOURCES rows 6, 81). The app's Olive leg is always a buy.
   olive: { label: 'Olive', quoteKind: 'amm_synthetic', canSell: () => false, tradingCutoffMs: 24 * 3_600_000, settlementAsset: () => 'USDC', settlementWindowHours: 0 },
-  coincall: { label: 'Coincall', quoteKind: 'book', canSell: always, tradingCutoffMs: 15 * 60_000, settlementAsset: () => 'USDT', settlementWindowHours: 0.5 },
+  // Delivery prices ran a median 11.5 bps over Deribit's on 60 expiries (row 129); its stock/ETF indices are in USD.
+  coincall: {
+    label: 'Coincall',
+    quoteKind: 'book',
+    canSell: always,
+    tradingCutoffMs: 15 * 60_000,
+    settlementAsset: () => 'USDT',
+    settlementWindowHours: 0.5,
+    settlementQuote: usdtFor((u) => u !== 'SPY' && u !== 'QQQ'),
+  },
   // The owner's ANT legs filled on a Saturday (row 107).
-  hypercall: { label: 'Hypercall', quoteKind: 'rfq', canSell: always, tradingCutoffMs: 0, settlementAsset: () => 'USDC', settlementWindowHours: 0.5, stockHours: 'always' },
+  // Crypto settles on Hyperliquid's oracle, which follows the USDT price (row 129).
+  hypercall: {
+    label: 'Hypercall',
+    quoteKind: 'rfq',
+    canSell: always,
+    tradingCutoffMs: 0,
+    settlementAsset: () => 'USDC',
+    settlementWindowHours: 0.5,
+    settlementQuote: usdtFor(btcOrEth),
+    stockHours: 'always',
+  },
   callput: {
     label: 'Callput',
     quoteKind: 'indicative',
@@ -65,6 +96,7 @@ export const VENUE_SPECS: Record<Venue, VenueSpec> = {
     tradingCutoffMs: 30 * 60_000,
     settlementAsset: (kind) => (kind === 'call' ? 'underlying' : 'USDC'),
     settlementWindowHours: 0.5,
+    settlementQuote: usdtFor(btcOrEth),
     // The OLP vault fills whatever the keeper accepts; no size is published (rows 40, 86).
     sizeUnpublished: true,
   },
@@ -97,7 +129,16 @@ export const VENUE_SPECS: Record<Venue, VenueSpec> = {
   aevo: { label: 'Aevo', quoteKind: 'book', canSell: always, tradingCutoffMs: 30 * 60_000, settlementAsset: () => 'USDC', settlementWindowHours: 0 },
   // USDT-margined (one {U}_USDT family per underlying). Settlement averaging 0.5 h is an assumption
   // (row 60); no cutoff — ETH dailies filled at 07:59:59 before the 2026-12-13 08:00 expiry (row 108).
-  gate: { label: 'Gate', quoteKind: 'book', canSell: always, tradingCutoffMs: 0, settlementAsset: () => 'USDT', settlementWindowHours: 0.5 },
+  // Settle prices ran 8 bps over Deribit's (row 129); the CL oil index (WTI) is in USD.
+  gate: {
+    label: 'Gate',
+    quoteKind: 'book',
+    canSell: always,
+    tradingCutoffMs: 0,
+    settlementAsset: () => 'USDT',
+    settlementWindowHours: 0.5,
+    settlementQuote: usdtFor((u) => u !== 'WTI'),
+  },
   // Dated options, cash-settled in USDC on a 30-min TWAP of Paradex's spot
   // oracle (docs). No pre-expiry halt is documented: 30 min is a
   // conservative assumption (DATA_SOURCES row 67). Stock options fill outside the NYSE session
@@ -157,11 +198,16 @@ export const RFQ_SPECS: Partial<Record<Venue, RfqSpec>> = {
   coincall: { minContracts: () => null, takerFee: 'book', access: 'block-trade access on the account' },
 };
 
-/** Fixed venue order: deterministic pair enumeration and display. */
 /** A venue's settlement averaging window for one underlying, hours. */
 export function settlementWindowHours(venue: Venue, underlying: string): number {
   const w = VENUE_SPECS[venue].settlementWindowHours;
   return typeof w === 'function' ? w(underlying) : w;
 }
 
+/** Quote currency of the price a venue settles one underlying on (row 129). */
+export function settlementQuote(venue: Venue, underlying: string): SettlementQuote {
+  return VENUE_SPECS[venue].settlementQuote?.(underlying) ?? 'USD';
+}
+
+/** Fixed venue order: deterministic pair enumeration and display. */
 export const VENUE_ORDER: Venue[] = ['derive', 'olive', 'coincall', 'hypercall', 'callput', 'deribit', 'okx', 'gate', 'paradex', 'aevo', 'bybit', 'binance'];

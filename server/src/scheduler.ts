@@ -109,6 +109,8 @@ export interface CyclePayload {
     pollIntervalMs: number;
     underlyings: string[];
     fees: Record<string, unknown>;
+  /** USD per USDT the cycle priced with (row 129). */
+  usdtUsd?: number | null;
   /** When static vol overrides are in use: when they were pinned (ms), for staleness display. Null when vol is live. */
   volPinnedAt: number | null;
   };
@@ -224,6 +226,8 @@ export class Orchestrator extends EventEmitter {
     private readonly listingWatch?: {
       observeCycle(rows: Iterable<MatchRow>, now: number, staleMs: number, fees?: Partial<Record<Venue, VenueFeeModel>>): Promise<string[]>;
     },
+    /** USD per USDT, for the USD/USDT settlement gap (row 129). */
+    private readonly usdtRate?: { latest(): number | null; refresh(): Promise<void> },
   ) {
     super();
     this.episodes = new EpisodeTracker(storage);
@@ -364,6 +368,9 @@ export class Orchestrator extends EventEmitter {
     this.busy = true;
     const t0 = Date.now();
     try {
+      // Read beside the chains; waited for only before the first reading (3 s at most).
+      const rate = this.usdtRate?.refresh();
+      if (this.usdtRate?.latest() == null) await rate;
       const now = Date.now();
       // Per-underlying work runs concurrently: the Derive rate limiter still
       // serializes Derive calls, but Olive's Solana/Pyth/REST waits overlap
@@ -552,6 +559,7 @@ export class Orchestrator extends EventEmitter {
             capitalBasis: this.cfg.capitalBasis,
             hypercallFeeBps: this.cfg.hypercallFeeBps,
           },
+          usdtUsd: this.usdtRate?.latest() ?? null,
           volPinnedAt: this.olive.isVolLive() ? null : this.volPinnedAt,
         },
       };
@@ -643,6 +651,7 @@ export class Orchestrator extends EventEmitter {
       capitalBorrowRateApr: this.cfg.capitalBorrowRateApr,
       capitalFreeDays: this.cfg.capitalFreeDays,
       capitalBasis: this.cfg.capitalBasis ?? 'margin',
+      usdtUsd: this.usdtRate?.latest() ?? null,
       size,
     });
     this.rfqCache.push({ ts, key, out });
@@ -804,7 +813,7 @@ export class Orchestrator extends EventEmitter {
     // (SPYX ≈ 1.0069 × SPY over 2026-10/11, row 94), so the hedge's strike K
     // is Olive's strike K·r on the token, r = token spot / hedge spot, and the
     // token option's price ÷ r is its cost per hedge unit.
-    const wrapped = (this.cfg.oliveSymbolMap?.[underlying] ?? underlying) !== underlying;
+    const wrapped = isOliveWrapper(this.cfg.oliveSymbolMap, underlying);
     const hedgeSpot = wrapped ? wrapperHedgeSpot(quotes, extraChains) : null;
     const wrapRatio = wrapped && hedgeSpot != null && oliveState?.spot != null ? oliveState.spot / hedgeSpot : null;
 
@@ -849,6 +858,7 @@ export class Orchestrator extends EventEmitter {
           capitalBorrowRateApr: this.cfg.capitalBorrowRateApr,
           capitalFreeDays: this.cfg.capitalFreeDays,
           capitalBasis: this.cfg.capitalBasis,
+          usdtUsd: this.usdtRate?.latest() ?? null,
           // Live pool capacity from the market file wins; config pins are the fallback.
           poolLiquidityUsdByAsset: (() => {
             const map = { ...this.cfg.olivePoolLiquidityUsd };
@@ -916,6 +926,7 @@ export class Orchestrator extends EventEmitter {
           capitalFreeDays: this.cfg.capitalFreeDays,
           nearExpiryDays: this.cfg.nearExpiryDays,
           referenceVenues: this.cfg.referenceVenues,
+          usdtUsd: this.usdtRate?.latest() ?? null,
         })
       : [];
     return { underlying, rows, signals, parity, spot, oliveCaveats };
@@ -1019,6 +1030,14 @@ export function wrapperAmmQuote(
 }
 
 /**
+ * An underlying in the symbol map trades on Olive as a different instrument (a token of the hedge's stock or
+ * gold) — also when the name is the same: Olive's SKHY prices off Pyth's Crypto.SKHY token (row 129).
+ */
+export function isOliveWrapper(map: Record<string, string> | undefined, underlying: string): boolean {
+  return map?.[underlying] != null;
+}
+
+/**
  * Per-underlying headline blocks: outside the NYSE session, a stock pair with a
  * venue that trades stocks only in the session (market_closed, VENUE_SPECS
  * stockHours, row 107), and Olive legs whose Olive market is a different
@@ -1031,7 +1050,7 @@ export function underlyingFlags(
   cfg: Pick<AppConfig, 'stockUnderlyings' | 'oliveSymbolMap'>,
 ): Signal[] {
   const outside = (cfg.stockUnderlyings ?? []).includes(underlying) && !isUsEquitySessionOpen(now);
-  const wrapped = (cfg.oliveSymbolMap?.[underlying] ?? underlying) !== underlying;
+  const wrapped = isOliveWrapper(cfg.oliveSymbolMap, underlying);
   if (!outside && !wrapped) return signals;
   const closed = (p: { buyVenue: string | null; sellVenue: string | null }) =>
     outside && (p.buyVenue == null || p.sellVenue == null || [p.buyVenue, p.sellVenue].some((v) => VENUE_SPECS[v as Venue]?.stockHours !== 'always'));

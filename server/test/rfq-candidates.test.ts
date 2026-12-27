@@ -56,6 +56,21 @@ describe('findRfqCandidates (row 125)', () => {
     expect(thin).toMatchObject({ reason: 'size', rfqBookSize: 20, screenSize: 100 });
   });
 
+  it('charges the USD/USDT settlement gap on the short leg (row 129)', () => {
+    const btc = {
+      ...row({
+        hypercall: q('hypercall', { bid: 31_500, bidSize: 1, ask: 31_900, mark: 31_800, indexPrice: 50_000 }),
+        paradex: q('paradex', { bid: 29_000, ask: 32_500, mark: 31_400, indexPrice: 50_000 }),
+      }),
+      pairKey: 'BTC-20270101-18600-C', underlying: 'BTC', strike: 18_600, kind: 'call',
+    } as MatchRow;
+    const find = (usdtUsd: number | null) => findRfqCandidates([btc], ctx({ spots: { BTC: 50_000 }, size: 1, usdtUsd })).find((x) => x.rfqVenue === 'paradex' && x.rfqSide === 'buy')!;
+    expect(find(null).netAtMarkUsdc).toBeCloseTo(100, 6);
+    // Deep in the money: the whole 7 bps of $50,000 goes, off both the net and the price to beat.
+    expect(find(0.9993).netAtMarkUsdc).toBeCloseTo(100 - 35, 1);
+    expect(find(0.9993).priceToBeat).toBeCloseTo(find(null).priceToBeat - 35, 1);
+  });
+
   it('no candidate from a stale screen leg, a stale RFQ mark, a mismatched strike, or an AMM screen leg', () => {
     const good = { hypercall: q('hypercall', { bid: 3.3, bidSize: 100, mark: 3.4 }), derive: q('derive', { bid: 2.8, ask: 3.6, mark: 3.0 }) };
     expect(findRfqCandidates([row(good)], ctx()).length).toBeGreaterThan(0);

@@ -115,7 +115,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
   `/open/public/config/v1`'s option bases are read (30-min listing cache, row 121).
 - **Fees (row 34):** taker 0.03% of index notional (BTC/ETH) / 0.06% (alts), capped at
   12.5% of premium; delivery min(0.015% × index, 12.5% × intrinsic) except dailies.
-- **Settles:** USDT; 15-min pre-expiry halt (`trading_cutoff`).
+- **Settles:** USDT, on a **USDT price**: BTC/ETH delivery prices a median 11.5 bps over Deribit's on 60 expiries
+  (row 129; past prices at `/open/option/get-delivery-prices/v1`). 15-min pre-expiry halt (`trading_cutoff`).
 - **Coverage (row 97):** reads any underlying it lists (24 bases); mapped to
   Olive: BTC ETH SOL HYPE XRP XAUT SPY QQQ DOGE AAVE WLFI BNB TRUMP. Silver
   (XAG) is not mapped — Olive's SLVON is a trust share (~0.906 oz).
@@ -134,6 +135,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
   **maker-quote alert lane** (row 82).
 - **Fees (rows 38, 108):** 0% today (`HYPERCALL_FEE_BPS=0`); published schedule 5 bp taker + 1.5 bp
   settlement — set 6.5 when Hypercall starts charging.
+- **Settles crypto on a USDT price (row 129):** Hyperliquid's BTC/ETH oracle runs ~7 bps over the USD index OKX,
+  Deribit and Derive settle on (median 11.5 over 60 days). USD × USDT pairs pay that on the short leg (`indexGapUsdc`).
 - **Margin (rows 83, 108):** the capital drag on a Hypercall short uses its portfolio model.
 - **Account read (row 109):** `/portfolio?wallet=` is public, read-only and CORS-open; `span_margin` holds the
   requirements (IM = max(scanning, floor) + overlay, MM = 0.85·IM), `margin_summary` the headroom. The
@@ -221,7 +224,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
   per contract, 08:00 UTC expiries.
 - **Index incident (row 110):** 2026-12-14 ~02:05–02:35 UTC the options `index_price` sat 0.7–1.15% under
   Gate's own spot/futures on every crypto underlying; makers quoted off it (`index_drift`).
-- **Settles:** USDT; window assumed 0.5 h. No pre-expiry halt: ETH dailies filled at 07:59:59 before
+- **Settles:** USDT, on a **USDT price** (8 bps over Deribit's on 19 expiries, `/options/settlements`, row 129);
+  window assumed 0.5 h. No pre-expiry halt: ETH dailies filled at 07:59:59 before
   the 08:00 expiry (row 108).
 
 ## Paradex

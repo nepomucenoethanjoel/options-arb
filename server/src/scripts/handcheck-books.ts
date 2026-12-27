@@ -219,7 +219,7 @@ async function main() {
     if (!pick) throw new NothingToCheck('no sized book-venue pair signal right now (set PAIR_KEY)');
     pairKey = pick.pairKey as string;
   }
-  const { row, signal } = (await (await fetch(`${APP}/api/pair?pairKey=${encodeURIComponent(pairKey)}`)).json()) as { row: any; signal: any };
+  const { row, signal, usdtUsd } = (await (await fetch(`${APP}/api/pair?pairKey=${encodeURIComponent(pairKey)}`)).json()) as { row: any; signal: any; usdtUsd: number | null };
   if (!signal) throw new Error(`no live signal for ${pairKey}`);
   const buy = signal.buyVenue as BookVenue;
   const sell = signal.sellVenue as BookVenue;
@@ -276,12 +276,25 @@ async function main() {
   const wrapped = [buy, sell].some((v) => row.legs[v].quote.flags?.includes('wrapper_basis'));
   const fB = pos(row.legs[buy].quote.forward);
   const fS = pos(row.legs[sell].quote.forward);
-  const [lvlB, lvlS] = fB != null && fS != null ? [fB, fS] : [bq.index, sq.index];
+  // Derive's US500 / US100 / WTI settle on their future: that leg's level is always the forward (row 129).
+  const onFuture = (v: BookVenue) => v === 'derive' && ['US500', 'US100', 'WTI'].includes(row.underlying);
+  const both = fB != null && fS != null;
+  const [lvlB, lvlS] = [both || onFuture(buy) ? fB : bq.index, both || onFuture(sell) ? fS : sq.index];
   let indexGap: number | null = null;
   if (wrapped && entry != null && exit != null && tau > 0 && lvlB != null && lvlS != null) {
     const base = { strike: row.strike, tauYears: tau, discountFactor: 1, kind: row.kind };
-    const vol = impliedVol(exit, { ...base, forward: lvlS });
-    if (vol != null) indexGap = Math.max(0, exit - bsPrice({ ...base, forward: lvlB, vol }));
+    const vol = impliedVol(exit, { ...base, forward: lvlS }) ?? n(row.legs[sell].quote.iv)!;
+    indexGap = Math.max(0, bsPrice({ ...base, forward: lvlS, vol }) - bsPrice({ ...base, forward: lvlB, vol }));
+  }
+  // USD-settled against USDT-settled crypto (row 129), at the cycle's own USDT rate; the rate is read again below.
+  const usdt = (v: BookVenue) =>
+    v === 'coincall' ? !['SPY', 'QQQ'].includes(row.underlying) : v === 'gate' ? row.underlying !== 'WTI' : (v === 'hypercall' || v === 'callput') && ['BTC', 'ETH'].includes(row.underlying);
+  if (!wrapped && usdt(buy) !== usdt(sell) && entry != null && exit != null && tau > 0 && usdtUsd != null) {
+    const lvl = fS ?? fB ?? spot;
+    const base = { strike: row.strike, tauYears: tau, discountFactor: 1, kind: row.kind, vol: n(row.legs[sell].quote.iv)! };
+    indexGap = Math.max(0, bsPrice({ ...base, forward: lvl }) - bsPrice({ ...base, forward: usdt(sell) ? lvl * usdtUsd : lvl / usdtUsd }));
+    const okx = (await (await fetch('https://www.okx.com/api/v5/market/index-tickers?instId=USDT-USD')).json()) as { data?: { idxPx?: string }[] };
+    console.log(drift('USDT/USD (source)', n(okx.data?.[0]?.idxPx), usdtUsd));
   }
   const costs =
     feeOf(buy, entry, spot, row.underlying, row.kind, row.strike, tteDays, cfg.deriveTakerFeeBps, 'buy', cfg.hypercallFeeBps) +

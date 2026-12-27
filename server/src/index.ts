@@ -11,6 +11,7 @@ import { GateAdapter } from './adapters/gate';
 import { ParadexAdapter } from './adapters/paradex';
 import { AevoAdapter } from './adapters/aevo';
 import { OlivePoolWatcher } from './olivePools';
+import { UsdtRate } from './usdtRate';
 import { CallputRecorder } from './callputRecorder';
 import { FlipWatch } from './rfqFlips';
 import { RfqPrints } from './rfqPrints';
@@ -82,7 +83,7 @@ async function main(): Promise<void> {
         notify: (t) => alerter.notify(t),
       })
     : null;
-  const orchestrator = new Orchestrator(cfg, derive, olive, storage, alerter, extraVenues, listingWatch ?? undefined);
+  const orchestrator = new Orchestrator(cfg, derive, olive, storage, alerter, extraVenues, listingWatch ?? undefined, new UsdtRate());
   const olivePools = cfg.olivePoolWatch
     ? new OlivePoolWatcher({ thresholdUsd: cfg.olivePoolAlertUsd, sweepIntervalMs: cfg.olivePoolSweepMs, tracked: cfg.underlyings, sessionBound: cfg.stockUnderlyings, notify: (t) => alerter.notify(t), spacingMs: 500 })
     : null;
