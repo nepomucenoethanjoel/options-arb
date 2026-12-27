@@ -10,11 +10,17 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { VENUE_ORDER, VENUE_SPECS, type MatchRow, type Signal } from '@options-arb/shared';
+import { VENUE_ORDER, VENUE_SPECS, type MatchRow, type Signal, type Venue } from '@options-arb/shared';
 import { fetchHistory, fetchPair, type HistoryResponse } from '../api';
 import { daysTo, expiryLabel, fmtSize, num, pairLabel, pct, usd } from '../format';
 import { directionLabel, venueLabel } from '../venues';
 import { PositionCalculator } from './PositionCalculator';
+
+/** The price a leg settles on: its future where the venue settles on one (Derive US500/US100/WTI), else its index. */
+function levelText(venue: Venue, row: MatchRow): string {
+  const q = row.legs[venue]?.quote;
+  return VENUE_SPECS[venue].settlesOnFuture?.(row.underlying) ? `future ${num(q?.forward, 2)}` : num(q?.indexPrice, 2);
+}
 
 export function DetailPanel({
   pairKey,
@@ -156,12 +162,16 @@ export function DetailPanel({
                   <span className="k">− Index gap</span>
                   <span
                     className="v mono"
-                    title={`The legs settle on different underlyings (wrapper_basis), so part of the price gap is the index level, not edge: the ${venueLabel(signal.sellVenue)} bid repriced at the ${venueLabel(signal.buyVenue)} index, at its own implied vol`}
+                    title={
+                      signal.flags.includes('wrapper_basis')
+                        ? `The legs settle on different underlyings (wrapper_basis), so part of the price gap is the index level, not edge: the ${venueLabel(signal.sellVenue)} bid repriced at the ${venueLabel(signal.buyVenue)} level, at its own implied vol`
+                        : `One venue settles on the USDT price, the other on the USD price, so the short leg pays out a little more than the hedge returns: the ${venueLabel(signal.sellVenue)} leg repriced at the ${venueLabel(signal.buyVenue)} level, at today's USDT rate`
+                    }
                   >
                     {usd(signal.indexGapUsdc)}
                     {row && signal.buyVenue && signal.sellVenue && (
                       <span className="muted small">
-                        {' '}({venueLabel(signal.sellVenue)} {num(row.legs[signal.sellVenue]?.quote?.indexPrice, 2)} vs {venueLabel(signal.buyVenue)} {num(row.legs[signal.buyVenue]?.quote?.indexPrice, 2)})
+                        {' '}({venueLabel(signal.sellVenue)} {levelText(signal.sellVenue, row)} vs {venueLabel(signal.buyVenue)} {levelText(signal.buyVenue, row)})
                       </span>
                     )}
                   </span>

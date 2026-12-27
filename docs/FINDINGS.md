@@ -164,6 +164,13 @@ what the data showed when it was checked.
   name, and the adapter's name check took digits and dots only, so every fractional strike was dropped:
   on 2026-12-16 NEAR 74 of 86 live contracts, HYPE 52, CL 48, MSTR 14. Fixed, and AAPL AMZN MSFT AMD
   SNDK (pair with Hypercall) plus NET NKE BB STRK (Paradex-only) are now read.
+- **Recurring BTC/ETH call gaps into Hypercall were mostly the USDT price (row 129).** Hypercall, Coincall, Gate and Callput settle
+  BTC/ETH on USDT prices, the other venues on USD ones; USDT prices ran a median 11.5 bps higher over 60 days (~$57 per BTC, ~$35 on
+  2026-12-27). Selling a call to a USDT venue against a USD hedge pays that out in the money: 42 recorded calls went from a median
+  +$6.57 per BTC to −$6.44, 10 still positive. The net now takes it off. Where it helps (puts sold there, calls bought there) it is
+  not added: it is basis, and it moves.
+- **Derive US500/US100 rows showed the futures basis as net (row 129).** The level check compared the two venues' indices, but Derive
+  settles on its future: a US100 call showed +$232 net, now about −$20 to −$60 on such rows. They never reached alerts or totals.
 - **XAUT on OKX is spot gold, not the token (row 106).** XAUT Dec-11 3750-C: buy Derive 33.30 / sell OKX
   43.60 showed +$7.02 net, but OKX prices off XAU (3770.7) and Derive off XAUT (3754.0); on one level the
   gap took $8.69 of the $9.30 edge (net −$2.79). Wrapper pairs' net figures now subtract that level gap.

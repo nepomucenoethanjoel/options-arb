@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bsPrice, impliedVol, isHeadlineProfitable, type MatchRow, type OptionQuote, type Signal } from '@options-arb/shared';
+import { bsPrice, impliedVol, isHeadlineProfitable, type MatchRow, type OptionQuote, type Signal, type Venue } from '@options-arb/shared';
 import { toLiteRows } from '../src/scheduler';
 import { computeSignals, isPersistWorthy, type SignalConfig } from '../src/signals/engine';
 
@@ -518,6 +518,90 @@ describe('computeSignals — legs on different underlyings (wrapper_basis)', () 
     const same = computeSignals([gold({ flags: [] })], cfg, T0).find((x) => x.sellVenue === 'okx')!;
     expect(same.indexGapUsdc ?? null).toBeNull();
     expect(same.netEdgeUsdc).toBeCloseTo(same.edgeUsdc! - same.costsUsdc, 6);
+  });
+});
+
+describe('computeSignals — a USD-settled leg against a USDT-settled one (row 129)', () => {
+  // BTC 2026-12-27: USDT-USD 0.99928, so Hypercall / Gate / Coincall settle ~7 bps over OKX / Deribit / Derive.
+  const T0 = Date.UTC(2026, 11, 27, 18, 0, 0);
+  const EXP = Date.UTC(2026, 11, 28, 8, 0, 0);
+  const tau = (EXP - T0) / (365 * 86_400_000);
+  const RATE = 0.99928;
+  const withRate = { ...cfg, usdtUsd: RATE };
+  const leg = (venue: Venue, p: Partial<OptionQuote>) => ({
+    venue, instrumentId: venue,
+    quote: { venue, instrumentId: venue, ts: T0, bidSize: 1, askSize: 1, mark: null, ivSource: 'market', source: 't', indexPrice: 50_000, forward: 50_000, ...p } as OptionQuote,
+  });
+  const btc = (kind: 'call' | 'put', buy: Venue, sell: Venue, strike = 49_250): MatchRow => ({
+    pairKey: `BTC-20261228-${strike}-${kind === 'call' ? 'C' : 'P'}`, underlying: 'BTC', expiryTs: EXP, expiryDate: '20261228', strike, kind, matchType: 'exact_match',
+    legs: { [buy]: leg(buy, { bid: 900, ask: 1000, iv: 0.5 }), [sell]: leg(sell, { bid: 1040, ask: 1100, iv: 0.55 }) },
+  });
+  const pick = (row: MatchRow, c = withRate) => computeSignals([row], c, T0)[0]!;
+
+  it('selling a call to the USDT venue pays the gap in the money: it comes off the net, never the quoted edge', () => {
+    const s = pick(btc('call', 'okx', 'hypercall'));
+    expect(s).toMatchObject({ buyVenue: 'okx', sellVenue: 'hypercall', edgeUsdc: 40 });
+    const at = (forward: number) => bsPrice({ forward, strike: 49_250, tauYears: tau, vol: 0.55, discountFactor: 1, kind: 'call' });
+    const gap = at(50_000) - at(50_000 * RATE);
+    expect(gap).toBeGreaterThan(20); // of a full $36 per BTC
+    expect(gap).toBeLessThan(36);
+    expect(s.indexGapUsdc).toBeCloseTo(gap, 3);
+    expect(s.netEdgeUsdc).toBeCloseTo(40 - gap - s.costsUsdc, 3);
+  });
+
+  it('a gap that helps (put sold to the USDT venue, call bought from it) is 0, never added', () => {
+    for (const s of [pick(btc('put', 'okx', 'hypercall')), pick(btc('call', 'hypercall', 'derive'))]) {
+      expect(s.indexGapUsdc).toBe(0);
+      expect(s.netEdgeUsdc).toBeCloseTo(s.edgeUsdc! - s.costsUsdc, 6);
+    }
+    // The other way round it costs again: a put bought from the USDT venue.
+    expect(pick(btc('put', 'gate', 'okx', 51_000)).indexGapUsdc!).toBeGreaterThan(20);
+  });
+
+  it('is absent between venues on the same quote currency, and without a rate', () => {
+    expect(pick(btc('call', 'okx', 'derive')).indexGapUsdc).toBeUndefined();
+    expect(pick(btc('call', 'coincall', 'hypercall')).indexGapUsdc).toBeUndefined();
+    expect(pick(btc('call', 'okx', 'hypercall'), { ...cfg, usdtUsd: null } as never).indexGapUsdc).toBeUndefined();
+  });
+
+  it('a deep in-the-money call loses the whole gap', () => {
+    expect(pick(btc('call', 'okx', 'hypercall', 20_000)).indexGapUsdc).toBeCloseTo(50_000 * (1 - RATE), 3);
+  });
+});
+
+describe('computeSignals — a futures-settled Derive leg against a spot-settled venue (row 129)', () => {
+  // US100 2026-12-27: Derive's index 27,916 sits on Paradex's 27,930, but it settles on the future at 28,179.
+  const T0 = Date.UTC(2026, 11, 27, 18, 0, 0);
+  const EXP = Date.UTC(2026, 11, 28, 21, 0, 0);
+  const us100 = (kind: 'call' | 'put', strike: number, paradexPx: number, derivePx: number): MatchRow => {
+    const q = (venue: Venue, p: Partial<OptionQuote>) => ({
+      venue, instrumentId: venue,
+      quote: { venue, instrumentId: venue, ts: T0, bidSize: 1, askSize: 1, mark: null, ivSource: 'market', source: 't', ...p } as OptionQuote,
+    });
+    const [dIv, pIv] = kind === 'call' ? [0.2, 0.19] : [0.19, 0.2];
+    return {
+      pairKey: `US100-20261228T21-${strike}`, underlying: 'US100', expiryTs: EXP, expiryDate: '20261228', strike, kind, matchType: 'exact_match',
+      legs: {
+        derive: q('derive', { bid: derivePx, ask: derivePx, iv: dIv, indexPrice: 27_916.3, forward: 28_178.9, flags: ['wrapper_basis'] }),
+        paradex: q('paradex', { bid: paradexPx, ask: paradexPx, iv: pIv, indexPrice: 27_930 }),
+      },
+    };
+  };
+
+  it("takes the futures basis out of the net: Derive's level is its future, not its index", () => {
+    const s = computeSignals([us100('call', 27_500, 470, 715)], cfg, T0)[0]!;
+    expect(s).toMatchObject({ buyVenue: 'paradex', sellVenue: 'derive', edgeUsdc: 245 });
+    expect(s.indexGapUsdc!).toBeGreaterThan(180); // was 0 while both indices were compared
+    expect(s.indexGapUsdc!).toBeLessThan(28_178.9 - 27_930);
+    expect(s.netEdgeUsdc).toBeCloseTo(245 - s.indexGapUsdc! - s.costsUsdc, 3);
+  });
+
+  it('a bid under intrinsic has no implied vol: the gap is still taken, at the quoted IV', () => {
+    // Paradex bids 4,000 on a put worth 4,070 at its own index; Derive asks 3,821 off the future.
+    const s = computeSignals([us100('put', 32_000, 4_000, 3_821)], cfg, T0)[0]!;
+    expect(s.sellVenue).toBe('paradex');
+    expect(s.indexGapUsdc).toBeCloseTo(28_178.9 - 27_930, 1);
+    expect(s.isProfitable).toBe(false);
   });
 });
 

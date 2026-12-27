@@ -272,7 +272,7 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
     if (!q.pairKey) return { row: null, signal: null };
     const row = orchestrator.fullRows.get(q.pairKey) ?? null;
     const signal = (orchestrator.latest?.signals ?? []).find((s) => s.pairKey === q.pairKey) ?? null;
-    return { row, signal, ts: orchestrator.latest?.ts ?? null };
+    return { row, signal, ts: orchestrator.latest?.ts ?? null, usdtUsd: orchestrator.latest?.config.usdtUsd ?? null };
   });
 
   app.get('/api/history', async (req) => {

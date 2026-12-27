@@ -2,6 +2,8 @@ import {
   bsPrice,
   honestTotalNetUsdc,
   impliedVol,
+  levelGapUsdc,
+  usdtLevelRatio,
   NON_EXECUTABLE_FLAGS,
   VENUE_ORDER,
   VENUE_SPECS,
@@ -34,6 +36,8 @@ export interface SignalConfig {
   /** What the drag is charged on: 'margin' (long premium + the short's initial margin, row 108) or 'collateral'
    *  (full collateral on every pair). Unset = 'collateral', the basis of the recorded golden cycle. */
   capitalBasis?: 'margin' | 'collateral';
+  /** USD per USDT (usdtRate.ts); unset or null = the USD/USDT settlement gap is not priced (row 129). */
+  usdtUsd?: number | null;
   /** Hypercall taker + settlement fee, bp of notional; unset = the published 6.5 (row 38). */
   hypercallFeeBps?: number;
   /** Per-pool available liquidity in USD (fallback estimate). Each call locks
@@ -388,17 +392,30 @@ function evaluatePair(
   // future-settled Derive leg), so each price embeds its own index level and part of exit − entry is
   // the index gap, not edge. The sell leg repriced at the buy leg's level (its own implied vol, no
   // discounting) gives the edge on one underlying; the difference comes off every net figure. The
-  // level is each venue's forward when both publish one (a futures-settled Derive leg is priced off
-  // its future), else its index. Never added: a gap that flatters the trade is basis risk, not edge.
+  // level is each venue's forward when both publish one, else its index — but a futures-settled leg's
+  // level is always its future: its index is display only, 60 points under the future on US500 (row 129).
+  // Never added: a gap that flatters the trade is basis risk, not edge.
   let indexGapUsdc: number | null = null;
   if (flags.includes('wrapper_basis') && entryPrice != null && exitPrice != null && tau > 0) {
     const forwards = positive(bq.forward) != null && positive(sq.forward) != null;
-    const buyIndex = forwards ? bq.forward : bq.indexPrice;
-    const sellIndex = forwards ? sq.forward : sq.indexPrice;
-    if (buyIndex != null && buyIndex > 0 && sellIndex != null && sellIndex > 0) {
-      const base = { strike: row.strike, tauYears: tau, discountFactor: 1, kind: row.kind };
-      const vol = impliedVol(exitPrice, { ...base, forward: sellIndex });
-      if (vol != null) indexGapUsdc = Math.max(0, exitPrice - bsPrice({ ...base, forward: buyIndex, vol }));
+    const level = (v: Venue, q: OptionQuote) =>
+      forwards || VENUE_SPECS[v].settlesOnFuture?.(row.underlying) ? positive(q.forward) : positive(q.indexPrice);
+    const buyLevel = level(buy, bq);
+    const sellLevel = level(sell, sq);
+    if (buyLevel != null && sellLevel != null) {
+      const base = { kind: row.kind, strike: row.strike, tauYears: tau };
+      // A bid under intrinsic has no implied vol: the leg's quoted IV stands in.
+      const vol = impliedVol(exitPrice, { ...base, discountFactor: 1, forward: sellLevel }) ?? sq.iv!;
+      indexGapUsdc = levelGapUsdc({ ...base, vol, buyLevel, sellLevel });
+    }
+  } else if (entryPrice != null && exitPrice != null && tau > 0) {
+    // Same coin, but one venue settles on its USDT price and the other on its USD price (row 129). The gap is
+    // the measured USDT rate, not the legs' own indices: those are read seconds apart, a noise as large as the
+    // gap. Quoted IV, no solve: this runs on every BTC/ETH pair of every cycle.
+    const ratio = usdtLevelRatio(buy, sell, row.underlying, cfg.usdtUsd);
+    const sellLevel = positive(sq.forward) ?? positive(bq.forward) ?? positive(spot);
+    if (ratio != null && sellLevel != null) {
+      indexGapUsdc = levelGapUsdc({ kind: row.kind, strike: row.strike, tauYears: tau, vol: sq.iv!, buyLevel: sellLevel * ratio, sellLevel });
     }
   }
   const netEdgeUsdc = grossEdgeUsdc != null ? grossEdgeUsdc - (indexGapUsdc ?? 0) - costsUsdc : null;

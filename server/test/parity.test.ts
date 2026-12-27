@@ -54,6 +54,14 @@ describe('computeParity', () => {
     expect(conv.netPerUnitUsdc).toBeCloseTo(100 - F * (DERIBIT_FUTURE_TAKER + DERIBIT_FUTURE_DELIVERY), 3);
   });
 
+  it('a reversal with both options on a USDT-settled venue loses the full USDT gap; a conversion gains nothing (row 129)', () => {
+    const K = 80_000;
+    const rows = [row('call', K, { coincall: quote('coincall', fair('call', K)) }), row('put', K, { coincall: quote('coincall', fair('put', K)) })];
+    const net = (usdtUsd: number | null, strategy: string) => computeParity(rows, [future], { ...ctx, usdtUsd }).find((p) => p.strategy === strategy)!.netPerUnitUsdc;
+    expect(net(null, 'reversal') - net(0.9993, 'reversal')).toBeCloseTo(F * 0.0007, 0);
+    expect(net(0.9993, 'conversion')).toBeCloseTo(net(null, 'conversion'), 6);
+  });
+
   it('charges collateral drag on the short option and needs a future at the same expiry', () => {
     const K = 80_000;
     const rows = [row('call', K, { derive: quote('derive', fair('call', K)) }), row('put', K, { derive: quote('derive', fair('put', K)) })];
