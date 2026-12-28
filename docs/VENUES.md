@@ -48,7 +48,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
   - Crypto: 08:00 UTC, Derive's 30-min TWAP of spot.
   - **US500 / US100: 15:00 CT (16:00 ET)** on the **30-second VWAP of the
     assigned S&P 500 / Nasdaq-100 future** — the cash indices are display only.
-  - NVDA: 15:00 CT, 2-min spot TWAP. WTI: 13:30 CT, 2-min futures VWAP.
+  - NVDA: 15:00 CT, 2-min spot TWAP. The other stocks settle on the close too: 8 TSLA, GOOGL, SNDK
+    and ANT prices matched the last trades, not the 30-min average (row 130). WTI: 13:30 CT, 2-min futures VWAP.
   - **US500 / US100 / WTI quotes carry `wrapper_basis` (row 105):** they're priced off the assigned
     future (US500 Dec-18 forward 7296.8 vs the 7224 index and Hypercall's ~7230), so a cross against
     a spot-settled venue (Hypercall, Paradex) is a futures-basis position, not an arbitrage.

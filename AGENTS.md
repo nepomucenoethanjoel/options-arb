@@ -18,7 +18,7 @@ make a number look better.**
 
 ## Non-negotiable rules
 
-1. **The verification stack is load-bearing.** 663 tests (incl. a golden
+1. **The verification stack is load-bearing.** 670 tests (incl. a golden
    replay of a recorded live Olive × Derive cycle), typechecks in three
    workspaces, and `server/src/scripts/handcheck.ts` /
    `handcheck-books.ts` (live field
@@ -71,7 +71,7 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
   synthesizers (Olive AMM) fill legs on demand. `MatchRow.legs` is per venue.
 - `server/src/signals/engine.ts` — evaluates every vol-consistent venue pair
   per contract, keeps the best (shortable sell venue → clean book → honest
-  total) plus `alternatives`. A `wrapper_basis` pair's net excludes the two legs' level gap
+  total) plus `alternatives`; a profitable `iv_inverted` maker cross that pays more takes the row (row 84). A `wrapper_basis` pair's net excludes the two legs' level gap
   (`indexGapUsdc`, row 106), and a pair of one USD-settled and one USDT-settled venue
   (`settlementQuote`, `VENUE_SPECS`; rate from `server/src/usdtRate.ts`) excludes the USDT gap the same way, never adding it (row 129). Per-venue fees in `signals/fees.ts`; Olive-only
   capacity caps + marginal-fill VWAP in `signals/olive.ts`.
@@ -93,7 +93,9 @@ bash deploy/deploy.sh root@<vps>  # deploy: build locally + ship + restart
   With the owner's Hypercall account loaded (`web/src/hypercallAccount.ts`: public `/portfolio?wallet=`, read
   in the browser, address only in localStorage — row 109) a Hypercall short is stacked on the whole book
   (`shared/src/math/hypercallAccount.ts`), `AccountPanel` shows the account's liquidation per underlying, and the profit table's
-  Fits column (`ProfitTable.tsx` `fitsByPair`) shows how much of each profitable Hypercall-sell row the account can still carry; its Capital $ column is `Signal.capitalUsdc` × the row's size, next to APY. Book flags read only the side each leg trades; `wide_book` and `price_distortion`
+  Fits column (`ProfitTable.tsx` `fitsByPair`) shows how much of each profitable Hypercall-sell row the account can still carry; its Capital $ column is `Signal.capitalUsdc` × the row's size, next to APY, and
+  its Close risk column is `closingRiskUsdc` (`shared/src/signal.ts`, row 130; also in the alerts and the Lasting tab): the settlement-basis estimate,
+  only for venues that take their closing price differently (`settlesApart`). It is a risk, never subtracted. Book flags read only the side each leg trades; `wide_book` and `price_distortion`
   are informational.
 - Adding a venue: adapter with `getChain` + fixture test from a captured live
   response, a `VENUE_SPECS` entry, a fee model, a raw fetcher in

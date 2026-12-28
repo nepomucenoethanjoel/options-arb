@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { VENUE_SPECS, honestClipSize, honestTotalNetUsdc, orderFeesUsdc, payPerThousand, type PairAlternative, type Signal, type Venue } from '@options-arb/shared';
+import { VENUE_SPECS, closingRiskUsdc, honestClipSize, honestTotalNetUsdc, orderFeesUsdc, payPerThousand, type PairAlternative, type Signal, type Venue } from '@options-arb/shared';
 import { classifyPair } from './episodes';
 
 /**
@@ -71,6 +71,8 @@ export interface LastingRun {
   orderFeesUsdc?: number;
   peakSize?: number | null;
   peakCapitalPerContractUsdc?: number | null;
+  /** ~1σ the two legs can pay apart at expiry, per contract; null when the venues settle alike (closingRiskUsdc). */
+  closingRiskUsdc?: number | null;
   expiryTs?: number;
   /** Best pay per $1,000 seen while the clip was worth `minNowUsdc`. */
   bestPer1000Usdc?: number;
@@ -228,6 +230,7 @@ export class LastingWatch {
           r.roiApyPct = p.roiApyPct ?? null;
           r.kind = kind;
           r.orderFeesUsdc = orderFeesUsdc(p);
+          r.closingRiskUsdc = closingRiskUsdc(p, s.underlying);
           if (honest > r.peakHonestUsdc) {
             r.peakHonestUsdc = honest;
             r.peakSize = p.size;
@@ -256,6 +259,7 @@ export class LastingWatch {
           orderFeesUsdc: orderFeesUsdc(p),
           peakSize: p.size,
           peakCapitalPerContractUsdc: p.capitalUsdc ?? null,
+          closingRiskUsdc: closingRiskUsdc(p, s.underlying),
           expiryTs: s.expiryTs,
           alerted: false,
           recurrence: 0,
@@ -396,6 +400,14 @@ export function capitalNote(perContract: number | null | undefined, size: number
   return (capital != null ? ` · $${capital.toFixed(0)} capital` : '') + (apyPct != null ? ` · APY ${apyPct.toFixed(0)}%` : '');
 }
 
+/** " · closing-price risk ±$X": what the venues' different closing prices could add or take on this clip. */
+export function closingRiskNote(perContract: number | null | undefined, size: number | null | undefined, totalUsdc: number | null | undefined): string {
+  if (perContract == null || size == null || !(size > 0)) return '';
+  const risk = perContract * size;
+  if (risk < 1) return '';
+  return ` · closing-price risk ±${usd(risk)}${totalUsdc != null && risk > totalUsdc ? ' (more than the profit)' : ''}`;
+}
+
 const usd = (x: number) => `$${x.toLocaleString('en-US', x < 10 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })}`;
 const label = (v: Venue) => VENUE_SPECS[v]?.label ?? v;
 
@@ -414,6 +426,7 @@ function formatRun(r: LastingRun, now: number, withRoute: boolean): string {
     (capital != null && capital > 1000 && per1000 != null ? ` = ${usd(per1000)} per $1,000` : '') +
     ` · open ${minutes(now - r.startTs)}` +
     (r.expiryTs != null && r.expiryTs > now ? ` · expires in ${untilExpiry(r.expiryTs - now)}` : '') +
+    closingRiskNote(r.closingRiskUsdc, r.size, r.honestUsdc) +
     (r.recurrence > 1 ? ` · ↻ run ${r.recurrence} in 24 h` : '')
   );
 }

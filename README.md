@@ -76,7 +76,8 @@ lock in, and how the app treats it:
 
 - **Settlement basis:** venues settle on different prices (30-min TWAPs, single
   prints, futures VWAPs). Each signal carries a ~1σ estimate from both venues'
-  settlement windows — a risk figure, not subtracted.
+  settlement windows — a risk figure, not subtracted; tables and alerts show it
+  per clip where the two venues take their closing price differently.
 - **Wrapper basis:** an xStock is not the stock (SPYX ≈ 1.0069 × SPY, noise
   30–65 bps, more over weekends) → `wrapper_basis`, headline-blocking.
 - **Short-leg margin:** the short venue can liquidate before expiry while the

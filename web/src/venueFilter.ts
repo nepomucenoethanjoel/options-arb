@@ -83,7 +83,7 @@ export function visibleSignal(s: Signal, hidden: ReadonlySet<Venue>): Signal | n
     bestClipExpectedTotalUsdc: null,
     maxProfitableSize: null,
     roiApyPct: null,
-    settlementBasisUsdc: null,
+    settlementBasisUsdc: alt.settlementBasisUsdc ?? null,
     syntheticCrossCheckUsdc: null,
     crossCheckDeviationUsdc: null,
     bookVsMarkUsdc: null,

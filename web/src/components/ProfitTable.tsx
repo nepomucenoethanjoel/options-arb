@@ -7,7 +7,7 @@ import {
   useReactTable,
   type SortingState,
 } from '@tanstack/react-table';
-import { isHeadlineProfitable, isTwoLegExecutable, maxAdditionalContracts, MS_PER_YEAR, signalCashFit, type MatchRowLite, type Signal } from '@options-arb/shared';
+import { closingRiskUsdc, honestClipSize, honestTotalNetUsdc, isHeadlineProfitable, isTwoLegExecutable, maxAdditionalContracts, MS_PER_YEAR, signalCashFit, type MatchRowLite, type Signal } from '@options-arb/shared';
 import { directionLabel } from '../venues';
 import { daysTo, expiryLabel, fmtSize } from '../format';
 import { useCash } from '../cash';
@@ -17,6 +17,14 @@ import { pricedUnderlying, useHypercallAccount, type AccountState } from '../hyp
 /** Capital the row ties up at its executable size (per-contract capital × size), USDC. */
 const capitalAtSize = (s: Signal | null | undefined): number | null =>
   s?.capitalUsdc != null && s.maxExecutableSize != null && s.maxExecutableSize > 0 ? s.capitalUsdc * s.maxExecutableSize : null;
+
+/** What the venues' different closing prices could add or take at the row's size, USDC; null when they settle alike. */
+const closingRiskAtSize = (r: { underlying: string; signal?: Signal }): number | null => {
+  const s = r.signal;
+  const size = s && honestClipSize(s);
+  const per = s ? closingRiskUsdc(s, r.underlying) : null;
+  return per != null && size != null && size > 0 ? per * size : null;
+};
 
 const col = createColumnHelper<MatchRowLite & { signal?: Signal }>();
 
@@ -195,6 +203,21 @@ export function ProfitTable({
           return (
             <span className={`total ${v >= 0 ? 'pos' : 'neg'}`} title="Estimated total profit after fees, capital drag, capped at executable/pool size — held to expiry">
               {v >= 0 ? '+' : ''}{v.toFixed(0)}
+            </span>
+          );
+        },
+      }),
+      col.accessor((r) => closingRiskAtSize(r) ?? -1, {
+        id: 'closing',
+        header: 'Close risk',
+        cell: (c) => {
+          const v = closingRiskAtSize(c.row.original);
+          if (v == null) return <span className="muted" title="Both venues average their closing price over the same window">–</span>;
+          const total = c.row.original.signal ? honestTotalNetUsdc(c.row.original.signal) : null;
+          const over = total != null && total > 0 && v > total;
+          return (
+            <span className={`mono ${over ? 'neg-val' : 'muted'}`} title={`The two venues take their closing price differently. If the option ends in the money, that can add or take about this much at the row's size${over ? ' — more than the profit shown' : ''}.`}>
+              ±{v < 10 ? v.toFixed(1) : v.toFixed(0)}
             </span>
           );
         },
