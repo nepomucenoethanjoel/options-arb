@@ -174,7 +174,7 @@ describe('computeSignals — profit estimates', () => {
   it('caps the size at the Derive touch and totals the profit', () => {
     const [s] = computeSignals([row(deriveQuote({ bidSize: 3, askSize: 7 }), oliveQuote())], cfg, NOW);
     expect(s.maxExecutableSize).toBe(3);
-    expect(s.totalNetUsdc).toBeCloseTo(s.netAfterCapitalUsdc! * 3 - 0.5 - 0.05, 2); // − $0.50 Derive order fee − Solana tx
+    expect(s.totalNetUsdc).toBeCloseTo(s.netAfterCapitalUsdc! * 3 - 0.1 - 0.05, 2); // − $0.10 Derive order fee − Solana tx
     // score is USDC-native: the size-capped total ranks first
     expect(s.score).toBeCloseTo(s.totalNetUsdc!, 2);
   });
@@ -204,7 +204,7 @@ describe('computeSignals — profit estimates', () => {
     expect(s.maxExecutableSize).toBe(1);
     expect(s.flags).toContain('pool_capacity_capped');
     expect(s.flags).toContain('pool_capacity_estimated');
-    expect(s.totalNetUsdc).toBeCloseTo(s.netAfterCapitalUsdc! * 1 - 0.5 - 0.05, 2);
+    expect(s.totalNetUsdc).toBeCloseTo(s.netAfterCapitalUsdc! * 1 - 0.1 - 0.05, 2);
   });
 
   it('caps calls by the free underlying custody (live market-file data)', () => {
@@ -624,9 +624,9 @@ describe('fee models — verified against venue docs + a live fill (2026-09-29)'
     expect(Math.min(qty * spot * 0.00025, qty * premium * 0.1)).toBeCloseTo(0.011628, 5);
   });
 
-  it('charges the $0.50 Derive order fee and the Solana tx fee once per clip, not per contract', () => {
+  it('charges the $0.10 Derive order fee and the Solana tx fee once per clip, not per contract', () => {
     const [s] = computeSignals([row(deriveQuote({ bidSize: 3, askSize: 7 }), oliveQuote())], cfg, NOW);
-    expect(s.totalNetUsdc).toBeCloseTo(s.netAfterCapitalUsdc! * 3 - 0.5 - 0.05, 1); // totals round to 2dp
+    expect(s.totalNetUsdc).toBeCloseTo(s.netAfterCapitalUsdc! * 3 - 0.1 - 0.05, 1); // totals round to 2dp
   });
 });
 
@@ -698,7 +698,7 @@ describe('marginal-fill pricing — expected VWAP when the fill moves the rate (
     expect(s.expectedNetAfterCapitalUsdc!).toBeLessThan(s.netAfterCapitalUsdc!);
     expect(s.expectedNetAfterCapitalUsdc).toBeCloseTo(s.netAfterCapitalUsdc! - (s.expectedEntryUsdc! - s.entryPriceUsdc!), 3);
     expect(s.expectedTotalNetUsdc!).toBeLessThan(s.totalNetUsdc!);
-    expect(s.expectedTotalNetUsdc).toBeCloseTo(s.expectedNetAfterCapitalUsdc! * 5 - 0.5 - 0.05, 1);
+    expect(s.expectedTotalNetUsdc).toBeCloseTo(s.expectedNetAfterCapitalUsdc! * 5 - 0.1 - 0.05, 1);
   });
 
   it('leaves the expected fields null without curve data (flag-only, as before)', () => {
@@ -804,7 +804,7 @@ describe('computeSignals — N venues (best vol-consistent pair per contract)', 
     expect(s.costsUsdc).toBeCloseTo(deriveFee + 0.1, 4);
     expect(s.maxExecutableSize).toBe(4); // min(coincall ask 4, derive bid 5)
     expect(s.flags).not.toContain('amm_pool_depth_unknown');
-    expect(s.totalNetUsdc).toBeCloseTo(s.netAfterCapitalUsdc! * 4 - 0.5, 1); // Derive $0.50 order fee, coincall none
+    expect(s.totalNetUsdc).toBeCloseTo(s.netAfterCapitalUsdc! * 4 - 0.1, 1); // Derive $0.10 order fee, coincall none
   });
 
   it('chooses the best pair across three venues and keeps the runners-up', () => {
