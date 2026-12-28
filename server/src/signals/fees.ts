@@ -44,14 +44,15 @@ export const CALLPUT_EXECUTION_FEE_ETH = 0.00006;
  *  missing spot never understates the cost. */
 export const CALLPUT_EXECUTION_FEE_FALLBACK_USDC = 0.24;
 
-/** Derive taker base fee, per ORDER regardless of size (docs trading-fees,
- *  verified 2026-09-29) — charged once per clip, not per contract. */
-export const DERIVE_TAKER_ORDER_FEE_USDC = 0.5;
+/** Derive taker base fee, per ORDER regardless of size or number of fills — charged once per clip,
+ *  not per contract. $0.50 until 2026-12-23 ~14:45 UTC, $0.10 since: docs trading-fees and public
+ *  fills agree (DATA_SOURCES row 13). */
+export const DERIVE_TAKER_ORDER_FEE_USDC = 0.1;
 
 /** Fee models for the venues that can appear in a pair. */
 export function feeModels(cfg: FeeConfig): Partial<Record<Venue, VenueFeeModel>> {
   return {
-    // Derive (docs trading-fees, verified 2026-09-29): $0.50 per ORDER +
+    // Derive (docs trading-fees, trade-verified 2026-12-28): $0.10 per ORDER +
     // min(0.03% × notional, 12.5% × premium). Notional ≈ qty × index.
     derive: {
       perContract: ({ legPrice, notional }) => {

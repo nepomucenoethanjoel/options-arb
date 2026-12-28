@@ -36,14 +36,14 @@ describe('findRfqFlips (row 128)', () => {
     const est = 8_365 * (9_089 / 8_146); // +11.6%, the worst of the six
     expect(f).toMatchObject({ direction: 'sell_book', bookPrice: 11_070, size: 0.3, evidence: 'fills', fills: 6, lastFillTs: NOW - 25 * H, weak: [], exitPrice: null });
     expect(f!.rfqPriceEst).toBeCloseTo(est, 3);
-    expect(f!.totalNetUsdc).toBeCloseTo((11_070 - est - 2 * FEE) * 0.3 - 1, 1);
+    expect(f!.totalNetUsdc).toBeCloseTo((11_070 - est - 2 * FEE) * 0.3 - 0.2, 1);
     expect(f!.totalNetUsdc).toBeGreaterThan(500);
     expect(f!.cashUsdc).toBeCloseTo(est * 0.3, 1);
-    expect(f!.orderFeesUsdc).toBe(1);
+    expect(f!.orderFeesUsdc).toBeCloseTo(0.2, 9);
     expect(f!.testedSize).toBeCloseTo(TESTED, 9);
-    expect(f!.testedNetUsdc).toBeCloseTo((11_070 - est - 2 * FEE) * TESTED - 1, 1);
+    expect(f!.testedNetUsdc).toBeCloseTo((11_070 - est - 2 * FEE) * TESTED - 0.2, 1);
     expect(f!.testedNetUsdc).toBeGreaterThan(300);
-    expect(f!.priceToBeat).toBeCloseTo(11_070 - 2 * FEE - 1 / TESTED, 3); // the order fees spread over the tested size
+    expect(f!.priceToBeat).toBeCloseTo(11_070 - 2 * FEE - 0.2 / TESTED, 3); // the order fees spread over the tested size
     expect(f!.otherMark).toEqual({ venue: 'deribit', mark: 8_101 }); // the least favourable one
     expect(f!.hedge?.venue).toBe('okx');
   });
@@ -53,8 +53,8 @@ describe('findRfqFlips (row 128)', () => {
     const [f] = findRfqFlips([row({ derive: q('derive', { bid: 5_000, ask: 6_000, askSize: 0.5, mark: 8_365 }) })], ctx(fills));
     expect(f).toMatchObject({ direction: 'buy_book', evidence: 'fills', fills: 2, testedSize: 0.5, cashUsdc: 3_000, hedge: null, otherMark: null, exitPrice: 5_000, weak: [] });
     expect(f!.rfqPriceEst).toBeCloseTo(8_365 * 0.82, 3);
-    expect(f!.totalNetUsdc).toBeCloseTo((8_365 * 0.82 - 6_000 - 2 * FEE) * 0.5 - 1, 1);
-    expect(f!.priceToBeat).toBeCloseTo(6_000 + 2 * FEE + 2, 3);
+    expect(f!.totalNetUsdc).toBeCloseTo((8_365 * 0.82 - 6_000 - 2 * FEE) * 0.5 - 0.2, 1);
+    expect(f!.priceToBeat).toBeCloseTo(6_000 + 2 * FEE + 0.4, 3);
   });
 
   it('without a fill in 48 h it guesses 25% against the requester, but not on a near-zero mark', () => {

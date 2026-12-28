@@ -95,10 +95,10 @@ const OPTS = { maxLogMoneyness: 0.25, staleMs: 120_000, exclude: ['olive'] as Ve
 const T = { minStrikes: 3, minVolGap: 0.15, minCrossPct: 0.15 };
 const FEES = feeModels({ deriveTakerFeeBps: 3, oliveFeeNotionalBps: 5, oliveFeePremiumPct: 10, solanaFeeUsdc: 0.05 });
 // Per contract at spot 113.35: Derive taker min(3 bp × 113.35, 12.5% × premium) = 0.034005 on these premiums;
-// Hypercall 6.5 bp × 113.35 = 0.0736775. Derive also charges $0.50 per order.
+// Hypercall 6.5 bp × 113.35 = 0.0736775. Derive also charges $0.10 per order.
 const DERIVE_FEE = 113.35 * 0.0003;
 const HC_FEE = 113.35 * 0.00065;
-const net = (cross: number, size: number) => size * (cross - DERIVE_FEE - HC_FEE) - 0.5;
+const net = (cross: number, size: number) => size * (cross - DERIVE_FEE - HC_FEE) - 0.1;
 
 describe('expiryVolGaps', () => {
   it('flags the ANT package: Hypercall bids above Derive asks across the money, tens of vols apart', () => {
@@ -115,7 +115,7 @@ describe('expiryVolGaps', () => {
     expect(p100.crossUsd).toBeCloseTo(2.7, 9);
     expect(p100.netPerContractUsd).toBeCloseTo(2.7 - DERIVE_FEE - HC_FEE, 9);
     expect(p100.netUsd).toBeCloseTo(net(2.7, 4), 9);
-    // Σ over the five at their shown sizes (Derive asks 101, 101, 88, 88, 4 vs Hypercall's 600), each less one $0.50 Derive order.
+    // Σ over the five at their shown sizes (Derive asks 101, 101, 88, 88, 4 vs Hypercall's 600), each less one $0.10 Derive order.
     expect(g.sumNetUsd).toBeCloseTo(net(3.62, 101) + net(2.75, 101) + net(4.16, 88) + net(4.16, 88) + net(2.7, 4), 6);
     expect(g.contracts.map((c) => c.strike)).toEqual([120, 110, 130, 140, 100]); // by dollars after fees: 88 × 4.05 > 101 × 3.51
     expect(g.flags).toEqual(['single_maker']);

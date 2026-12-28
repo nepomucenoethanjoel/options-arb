@@ -333,7 +333,7 @@ async function main() {
 
   const spot = index; // engine: dq.indexPrice ?? spotByUnderlying ?? forward
   // Fee models (verified 2026-09-29):
-  //   Derive taker: $0.50/order + min(3bps × notional, 12.5% × leg premium)
+  //   Derive taker: $0.10/order (since 2026-12-23) + min(3bps × notional, 12.5% × leg premium)
   //   Olive:        min(cfg bps (5 since 2026-10-21) × qty × ORACLE SPOT, 10% × premium) — spot base for both kinds
   const deriveLegPremium =
     spreadVols >= 0 ? bid ?? deriveMark : ask ?? deriveMark;
@@ -367,7 +367,7 @@ async function main() {
     const capacity = custodyCap ?? fallbackCap;
     if (capacity != null && capacity < bookSize) size = capacity;
   }
-  const total = size != null && size > 0 && netAfterCapital != null ? netAfterCapital * size - 0.5 - cfg.solanaFeeUsdc : null; // $0.50 Derive order fee + one Solana tx
+  const total = size != null && size > 0 && netAfterCapital != null ? netAfterCapital * size - 0.1 - cfg.solanaFeeUsdc : null; // $0.10 Derive order fee + one Solana tx
   const apy = netAfterCapital / collateral / tau * 100;
   const basis = Math.abs(delta) * spot * deriveIv * Math.sqrt(0.5 / (365 * 24));
   // Cross-check: reprice at the CYCLE's olive vol (row.legs.olive.quote.iv) so the

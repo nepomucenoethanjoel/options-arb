@@ -42,8 +42,8 @@ Coincall (needs auth), Aevo (no options-only list) and Paradex (13.8 MB, mostly 
 - **Account read (row 120):** `public/get_subaccounts` (wallet → ids) and `public/margin_watch`
   (positions, fee-inclusive average prices, headroom, liquidation price) need no key; CORS admits
   derive.xyz only, so the dashboard's Positions tab reads them through the server relay.
-- **Fees (row 13):** taker $0.50 per order + min(0.03% × notional, 12.5% ×
-  premium); maker min(0.01% × notional, 12.5% × premium).
+- **Fees (row 13):** taker $0.10 per order ($0.50 until 2026-12-23) + min(0.03% × notional,
+  12.5% × premium); maker min(0.01% × notional, 12.5% × premium).
 - **Settlement (row 95, docs):** European, cash in USDC.
   - Crypto: 08:00 UTC, Derive's 30-min TWAP of spot.
   - **US500 / US100: 15:00 CT (16:00 ET)** on the **30-second VWAP of the
