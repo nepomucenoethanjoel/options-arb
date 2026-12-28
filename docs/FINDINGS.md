@@ -106,7 +106,8 @@ what the data showed when it was checked.
   Hypercall's RFQ gives a fresh quote when you trade.
 - **IV direction blind spot (fixed, row 84):** a maker venue's IV is its
   oracle (Deribit's), not the maker's quote — the engine now also evaluates
-  pairs whose *prices* cross (`iv_inverted`).
+  pairs whose *prices* cross (`iv_inverted`), and since 2026-12-28 such a
+  route is the row's trade when it pays the most (before, the Profit tab hid it).
 - **Margin & liquidation (row 83):** portfolio margin, MM = 0.85 × IM;
   IM = max(weighted 17-scenario loss, 1.5% × strike) (+1% × spot inside 48 h).
   Resting sell orders reserve far more than filled RFQ positions (~$11.5k vs
@@ -259,8 +260,10 @@ One month of hourly data (2026-10-22 → 11-21):
   trades expiring within 14 days carry none (`CAPITAL_FREE_DAYS`, row 127): short-dated nets, totals
   and gap counts from before then are lower by it, so don't compare them across that date.
 - **Matched pairs aren't risk-free:** both legs converge at expiry only if
-  they settle on the same price. Each signal carries a settlement-basis
-  estimate; venues settle on different averages (row 89: Callput vs Deribit
+  they settle on the same price. Where the two venues take it differently (Derive's
+  stock options on the close, Hypercall's on a 30-min average by its docs) the tables and alerts
+  show a closing-price risk per clip, often more than the profit on small stock gaps (row 130).
+  Other measured differences (row 89: Callput vs Deribit
   ≈ 6 bps; Paradex 30-min TWAP vs Olive's single print ≈ ±$25 on 0.1 BTC).
 - **Margin on the short venue** is the one real risk of a matched pair: the
   short leg can be liquidated before expiry while the Olive long is still
@@ -280,7 +283,7 @@ One month of hourly data (2026-10-22 → 11-21):
 | OKX / Paradex / Aevo pre-expiry cutoff | trade history in the last 20–30 min before an 08:00 expiry (OKX: a fill at T−20.5 min, none later; Paradex delists expired dailies with their trades — read a still-listed one just before expiry) |
 | Derive margin for assets it doesn't list (ANT) | Derive's own margin on an ANT short (the app assumes WTI's 0.375 / 0.325) |
 | Derive ANT/XAUT settlement | undocumented — ANT inferred from the 2026-12-04 print (row 102); confirm with Derive |
-| Hypercall ANT settlement | not in its docs' equity list — confirm the 30-min `xyz:ANT` rule with Hypercall |
+| Hypercall stock settlement (row 130) | its docs say a 30-min average, but one NVDA expiry paid 1.2¢ from Derive's close: compare a few of the owner's settled prices with both; ANT is not in its docs' equity list |
 | Olive call settlement asset in `VENUE_SPECS` | set calls → underlying (golden replay needs re-recording) |
 | Olive order rate on small pools (row 99) | model the fixed-rate premium from `fixedRateWheel` as Olive's client does (2 fills off by 3–6%) |
 | Olive demand-surface sell-back value | price the refund when closing early (client `D`: min(worth, held)) — the app assumes hold-to-expiry |

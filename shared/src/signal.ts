@@ -1,4 +1,5 @@
-import type { Signal } from './types';
+import type { Signal, Venue } from './types';
+import { settlesApart } from './venueSpecs';
 
 /** Flags that make a row's quoted prices untradeable as shown. */
 export const NON_EXECUTABLE_FLAGS: ReadonlySet<string> = new Set([
@@ -95,6 +96,19 @@ export function payPerThousand(clip: Parameters<typeof fitToCash>[0]): number | 
 /** A signal's honest clip on `cash`. */
 export function signalCashFit(s: Signal, cash: number): CashFit | null {
   return fitToCash({ size: honestClipSize(s), totalUsdc: honestTotalNetUsdc(s), capitalPerContractUsdc: s.capitalUsdc, orderFeesUsdc: orderFeesUsdc(s) }, cash);
+}
+
+/**
+ * ~1σ of what the two legs can pay apart at expiry, per contract — the settlement-basis estimate, given only for
+ * venues that take their closing price differently (row 130). Null when they share a window: the estimate would
+ * overstate those. A risk either way, never a cost.
+ */
+export function closingRiskUsdc(
+  p: { buyVenue: Venue | null; sellVenue: Venue | null; settlementBasisUsdc?: number | null },
+  underlying: string,
+): number | null {
+  if (p.settlementBasisUsdc == null || p.buyVenue == null || p.sellVenue == null) return null;
+  return settlesApart(p.buyVenue, p.sellVenue, underlying) ? p.settlementBasisUsdc : null;
 }
 
 /** Both legs are user-executable: the sell venue lets users short (not an LP-only role). */

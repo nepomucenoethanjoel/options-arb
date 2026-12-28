@@ -196,6 +196,14 @@ describe('/ws per-underlying subscription', () => {
     const invalid = await (await fetch(`http://127.0.0.1:${port}/api/overview?underlying=DOGE`)).json();
     expect(invalid.underlying).toBe('SOL'); // normalized to the first configured
 
+    // The dashboard's first load names none: it opens on the best clip's underlying, whatever the configured order.
+    const etherFirst = await buildServer({ cfg: { ...cfg, underlyings: ['ETH', 'SOL'] }, orchestrator: stubOrchestrator(), storage });
+    servers.push({ close: () => etherFirst.close() });
+    const opened = (await etherFirst.inject({ url: '/api/overview?underlying=' })).json();
+    expect(opened.kpi.topExecutable[0].underlying).toBe('SOL');
+    expect(opened.underlying).toBe('SOL');
+    expect((await etherFirst.inject({ url: '/api/overview?underlying=DOGE' })).json().underlying).toBe('ETH');
+
     const full = await (await fetch(`http://127.0.0.1:${port}/api/overview`)).json();
     expect(full.underlying).toBeNull();
     expect(full.rows).toHaveLength(2);

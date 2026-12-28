@@ -1,6 +1,7 @@
 import {
   HEADLINE_BLOCKING_FLAGS,
   VENUE_SPECS,
+  closingRiskUsdc,
   honestClipSize,
   honestTotalNetUsdc,
   isTwoLegExecutable,
@@ -14,7 +15,7 @@ import {
   type Venue,
 } from '@options-arb/shared';
 import type { AppConfig } from './config';
-import { capitalNote } from './lastingWatch';
+import { capitalNote, closingRiskNote } from './lastingWatch';
 import { hypercallShortMargin } from './signals/hypercallMargin';
 import { fetchWithTimeout } from './util';
 
@@ -289,7 +290,7 @@ function formatSignal(s: Signal): string {
     `🎯 ${s.pairKey} — buy ${s.buyVenue} · sell ${s.sellVenue}`,
     `spread ${s.ivSpreadVols} vol pts (${s.ivSpreadBps} bps) · ${s.kind.toUpperCase()}`,
     `net ${s.netAfterCapitalUsdc} USDC/ctr · size ${honestClipSize(s)}${capitalNote(s.capitalUsdc, honestClipSize(s), s.roiApyPct)}${per1000Note(signalCashFit(s, 1000)?.totalUsdc)}`,
-    `total ${s.totalNetUsdc} USDC${expectedNote}`,
+    `total ${s.totalNetUsdc} USDC${expectedNote}${closingRiskNote(closingRiskUsdc(s, s.underlying), honestClipSize(s), honestTotalNetUsdc(s))}`,
     s.flags.length > 0 ? `flags: ${s.flags.join(',')}` : '',
   ]
     .filter(Boolean)
@@ -328,6 +329,8 @@ export interface MakerQuoteHit {
   totalUsdc: number;
   /** Net on $1,000 of capital, or on the whole clip when it needs less; null = capital unknown. */
   per1000Usdc: number | null;
+  /** ~1σ the two legs can pay apart at expiry, per contract (closingRiskUsdc). */
+  closingRiskUsdc: number | null;
   /** Hypercall portfolio margin per contract after the fill, when we short there. */
   marginPerContract: { imUsd: number; mmUsd: number } | null;
 }
@@ -370,10 +373,10 @@ export function findMakerQuoteHits(
     const row = rows.get(s.pairKey);
     if (!row) continue;
     const candidates = [
-      { buyVenue: s.buyVenue, sellVenue: s.sellVenue, entry: s.entryPriceUsdc, exit: s.exitPriceUsdc, net: s.netAfterCapitalUsdc, size: honestClipSize(s), total: honestTotalNetUsdc(s), capital: s.capitalUsdc, fees: orderFeesUsdc(s), flags: s.flags },
+      { buyVenue: s.buyVenue, sellVenue: s.sellVenue, entry: s.entryPriceUsdc, exit: s.exitPriceUsdc, net: s.netAfterCapitalUsdc, size: honestClipSize(s), total: honestTotalNetUsdc(s), capital: s.capitalUsdc, fees: orderFeesUsdc(s), basis: s.settlementBasisUsdc, flags: s.flags },
       ...(s.alternatives ?? []).map((a) => ({
         buyVenue: a.buyVenue, sellVenue: a.sellVenue, entry: a.entryPriceUsdc, exit: a.exitPriceUsdc,
-        net: a.netAfterCapitalUsdc, size: a.maxExecutableSize, total: a.honestTotalNetUsdc, capital: a.capitalUsdc, fees: orderFeesUsdc(a), flags: a.flags,
+        net: a.netAfterCapitalUsdc, size: a.maxExecutableSize, total: a.honestTotalNetUsdc, capital: a.capitalUsdc, fees: orderFeesUsdc(a), basis: a.settlementBasisUsdc, flags: a.flags,
       })),
     ];
     let clean: { buyVenue: Venue; sellVenue: Venue; netPerContractUsdc: number } | null = null;
@@ -434,6 +437,7 @@ export function findMakerQuoteHits(
         clipSize: c.size,
         totalUsdc: c.total,
         per1000Usdc: payPerThousand({ size: c.size, totalUsdc: c.total, capitalPerContractUsdc: c.capital, orderFeesUsdc: c.fees }),
+        closingRiskUsdc: closingRiskUsdc({ buyVenue: c.buyVenue, sellVenue: c.sellVenue, settlementBasisUsdc: c.basis }, s.underlying),
         marginPerContract: margin && { imUsd: margin.imUsd, mmUsd: margin.mmUsd },
       });
     }
@@ -454,7 +458,7 @@ function formatMakerHit(h: MakerQuoteHit): string {
     `⚡ MAKER QUOTE — ${h.pairKey} ${h.kind.toUpperCase()}`,
     `${makerAction} ${label(h.makerVenue)} ${h.makerSide} ${h.makerPrice.toFixed(2)} × ${size(h.makerSize)} (single maker)${model}`,
     `${hedgeAction} ${label(h.hedgeVenue)} ${h.makerSide === 'bid' ? 'ask' : 'bid'} ${h.hedgePrice.toFixed(2)} × ${size(h.hedgeSize)}`,
-    `net ${h.netPerContractUsdc.toFixed(2)} USDC/ctr after fees + capital${h.netPctOfEntry != null ? ` (${(h.netPctOfEntry * 100).toFixed(0)}% of cost)` : ''} · clip ${size(h.clipSize)} → ${h.totalUsdc.toFixed(2)} USDC${per1000Note(h.per1000Usdc)}`,
+    `net ${h.netPerContractUsdc.toFixed(2)} USDC/ctr after fees + capital${h.netPctOfEntry != null ? ` (${(h.netPctOfEntry * 100).toFixed(0)}% of cost)` : ''} · clip ${size(h.clipSize)} → ${h.totalUsdc.toFixed(2)} USDC${per1000Note(h.per1000Usdc)}${closingRiskNote(h.closingRiskUsdc, h.clipSize, h.totalUsdc)}`,
     h.cleanRoute && h.cleanMultiple != null
       ? `${h.cleanMultiple.toFixed(1)}× the best route without a single maker (${label(h.cleanRoute.buyVenue)} → ${label(h.cleanRoute.sellVenue)} ${h.cleanRoute.netPerContractUsdc.toFixed(2)}/ctr)`
       : 'no profitable route without the maker',

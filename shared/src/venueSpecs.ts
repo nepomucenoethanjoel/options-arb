@@ -50,16 +50,22 @@ const btcOrEth = (u: string) => u === 'BTC' || u === 'ETH';
 /** Derive products settled on an assigned future (docs settlement.md, row 95). */
 export const DERIVE_FUTURE_SETTLED: ReadonlySet<string> = new Set(['US500', 'US100', 'WTI']);
 
+/** Derive's stock options settle on a short average at the 16:00 ET close: NVDA by its docs (2 min, row 95), the
+ *  rest by their published prices, which match the close and not the 30-min average (row 130). */
+const DERIVE_CLOSE_SETTLED: ReadonlySet<string> = new Set([
+  'NVDA', 'ANT', 'TSLA', 'GOOGL', 'SNDK', 'AAPL', 'AMZN', 'META', 'MSTR', 'AMD', 'SPCX', 'SKHY',
+]);
+
 export const VENUE_SPECS: Record<Venue, VenueSpec> = {
-  // Docs settlement.md (row 95): crypto 30-min TWAP of spot to 08:00 UTC; NVDA a 2-min
-  // spot TWAP and WTI a 2-min futures VWAP; US500/US100 a 30-s VWAP of the assigned future.
+  // Docs settlement.md (row 95): crypto 30-min TWAP of spot to 08:00 UTC; stocks a 2-min
+  // spot TWAP (row 130) and WTI a 2-min futures VWAP; US500/US100 a 30-s VWAP of the assigned future.
   derive: {
     label: 'Derive',
     quoteKind: 'book',
     canSell: always,
     tradingCutoffMs: 0,
     settlementAsset: () => 'USDC',
-    settlementWindowHours: (u) => (u === 'US500' || u === 'US100' ? 30 / 3600 : u === 'NVDA' || u === 'WTI' ? 2 / 60 : 0.5),
+    settlementWindowHours: (u) => (u === 'US500' || u === 'US100' ? 30 / 3600 : DERIVE_CLOSE_SETTLED.has(u) || u === 'WTI' ? 2 / 60 : 0.5),
     settlesOnFuture: (u) => DERIVE_FUTURE_SETTLED.has(u),
     // Docs say RWA markets run 23/5; the public trade history shows NVDA options filling every day and hour (row 107).
     stockHours: 'always',
@@ -202,6 +208,18 @@ export const RFQ_SPECS: Partial<Record<Venue, RfqSpec>> = {
 export function settlementWindowHours(venue: Venue, underlying: string): number {
   const w = VENUE_SPECS[venue].settlementWindowHours;
   return typeof w === 'function' ? w(underlying) : w;
+}
+
+/**
+ * The two venues take their settlement prices over different averaging windows, or one off a future: the same
+ * contract can then pay two different amounts at expiry (row 130). Venues sharing a window print within a few
+ * bps of each other (row 129).
+ */
+export function settlesApart(a: Venue, b: Venue, underlying: string): boolean {
+  return (
+    settlementWindowHours(a, underlying) !== settlementWindowHours(b, underlying) ||
+    (VENUE_SPECS[a].settlesOnFuture?.(underlying) ?? false) !== (VENUE_SPECS[b].settlesOnFuture?.(underlying) ?? false)
+  );
 }
 
 /** Quote currency of the price a venue settles one underlying on (row 129). */

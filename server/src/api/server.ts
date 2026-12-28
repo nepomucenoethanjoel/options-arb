@@ -228,7 +228,8 @@ export async function buildServer(deps: ApiDeps): Promise<FastifyInstance> {
     }
     // No param → full snapshot (scripts/compat); ?underlying=X → filtered.
     const filtered = q.underlying !== undefined;
-    const underlying = filtered ? normalizeUnderlying(q.underlying) : null;
+    // An empty name (the dashboard's first load) opens on the underlying of the best clip.
+    const underlying = filtered ? normalizeUnderlying(q.underlying || kpiOf(latest).topExecutable[0]?.underlying) : null;
     return {
       ...metaOf(latest),
       rows: filtered ? latest.rows.filter((r) => r.underlying === underlying) : latest.rows,

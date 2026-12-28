@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { settlementQuote, settlementWindowHours, usdtLevelRatio, type Venue } from '@options-arb/shared';
+import { closingRiskUsdc, settlementQuote, settlementWindowHours, settlesApart, usdtLevelRatio, type Venue } from '@options-arb/shared';
 import { UsdtRate } from '../src/usdtRate';
 
 describe("Derive's settlement window depends on the product (docs settlement.md, row 95)", () => {
@@ -10,6 +10,31 @@ describe("Derive's settlement window depends on the product (docs settlement.md,
     expect(settlementWindowHours('derive', 'US500')).toBeCloseTo(30 / 3600, 12);
     expect(settlementWindowHours('okx', 'BTC')).toBe(0.5);
     expect(settlementWindowHours('aevo', 'BTC')).toBe(0);
+  });
+});
+
+describe('closing-price risk: venues that take their closing price differently (row 130)', () => {
+  it("Derive's stock options settle on the close, other venues on a 30-min average", () => {
+    for (const u of ['ANT', 'TSLA', 'GOOGL', 'SNDK', 'NVDA']) {
+      expect(settlementWindowHours('derive', u)).toBeCloseTo(2 / 60, 12);
+      expect(settlesApart('hypercall', 'derive', u)).toBe(true);
+      expect(settlesApart('hypercall', 'paradex', u)).toBe(false);
+    }
+  });
+
+  it('crypto on 30-min averages settles together; a single print or a future does not', () => {
+    expect(settlesApart('okx', 'hypercall', 'BTC')).toBe(false);
+    expect(settlesApart('derive', 'coincall', 'ZEC')).toBe(false);
+    expect(settlesApart('aevo', 'deribit', 'BTC')).toBe(true);
+    expect(settlesApart('derive', 'hypercall', 'US500')).toBe(true);
+  });
+
+  it('gives the estimate only for those pairs', () => {
+    const p = { buyVenue: 'hypercall' as Venue, sellVenue: 'derive' as Venue, settlementBasisUsdc: 0.26 };
+    expect(closingRiskUsdc(p, 'ANT')).toBe(0.26);
+    expect(closingRiskUsdc({ ...p, sellVenue: 'paradex' }, 'ANT')).toBeNull();
+    expect(closingRiskUsdc({ ...p, settlementBasisUsdc: null }, 'ANT')).toBeNull();
+    expect(closingRiskUsdc({ ...p, sellVenue: null }, 'ANT')).toBeNull();
   });
 });
 

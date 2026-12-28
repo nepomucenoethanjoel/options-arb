@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { MatchRow, Signal } from '@options-arb/shared';
-import { capitalNote, eventKey, formatIncident, groupIncidents, incidentKind, LastingWatch, loadLastingState, saveLastingState } from '../src/lastingWatch';
+import { capitalNote, closingRiskNote, eventKey, formatIncident, groupIncidents, incidentKind, LastingWatch, loadLastingState, saveLastingState } from '../src/lastingWatch';
 import { indexDrifted } from '../src/signals/engine';
 
 function sig(overrides: Partial<Signal> = {}): Signal {
@@ -31,6 +31,35 @@ describe('incidentKind (row 110)', () => {
     expect(incidentKind({ buyVenue: 'derive', sellVenue: 'hypercall', flags: ['single_maker', 'price_distortion'] })).toBe('maker_quote');
     expect(incidentKind({ buyVenue: 'okx', sellVenue: 'derive', flags: ['price_distortion'] })).toBe('book_outlier');
     expect(incidentKind({ buyVenue: 'okx', sellVenue: 'deribit', flags: ['settlement_asset_mismatch'] })).toBe('book_gap');
+  });
+});
+
+describe('closing-price risk in notices (row 130)', () => {
+  it('names the risk on the clip, and says when it exceeds the profit', () => {
+    expect(closingRiskNote(0.26, 65, 8.44)).toBe(' · closing-price risk ±$17 (more than the profit)');
+    expect(closingRiskNote(0.26, 65, 40)).toBe(' · closing-price risk ±$17');
+    expect(closingRiskNote(0.01, 65, 40)).toBe(''); // under $1
+    expect(closingRiskNote(null, 65, 40)).toBe('');
+    expect(closingRiskNote(0.26, null, 40)).toBe('');
+  });
+
+  it('a run carries it from its signal or alternative, and the notice prints it; crypto pairs on one window do not', () => {
+    const ant = { underlying: 'ANT', pairKey: 'ANT-20261231T21-150-P', settlementBasisUsdc: 0.26, maxExecutableSize: 65, totalNetUsdc: 30, netAfterCapitalUsdc: 0.46, capitalUsdc: 60, flags: ['single_maker'] };
+    const w = new LastingWatch({ ...cfg, makerMinMs: 0 });
+    w.observe([sig({ ...ant, buyVenue: 'hypercall', sellVenue: 'derive' })], 0);
+    const [r] = w.observe([sig({ ...ant, buyVenue: 'hypercall', sellVenue: 'derive', settlementBasisUsdc: 0.3 })], 30_000);
+    expect(r!.closingRiskUsdc).toBe(0.3);
+    expect(formatIncident(groupIncidents([r!])[0]!, 60_000)).toContain('closing-price risk ±$20');
+
+    const alt = { buyVenue: 'hypercall' as const, sellVenue: 'derive' as const, ivSpreadVols: 0, entryPriceUsdc: 1, exitPriceUsdc: 2, netAfterCapitalUsdc: 0.46, maxExecutableSize: 65, totalNetUsdc: 30, honestTotalNetUsdc: 30, settlementBasisUsdc: 0.2, flags: ['single_maker'] };
+    const w2 = new LastingWatch({ ...cfg, makerMinMs: 0 });
+    w2.observe([sig({ ...ant, buyVenue: 'derive', sellVenue: 'hypercall', totalNetUsdc: -100, alternatives: [alt] })], 0);
+    expect(w2.snapshot(0).open.map((x) => [x.sellVenue, x.closingRiskUsdc])).toEqual([['derive', 0.2]]);
+
+    const w3 = new LastingWatch({ ...cfg, minMs: 0 });
+    const [btc] = w3.observe([sig({ buyVenue: 'okx', sellVenue: 'hypercall', settlementBasisUsdc: 47, flags: ['single_maker'] })], 0);
+    expect(btc!.closingRiskUsdc).toBeNull();
+    expect(formatIncident(groupIncidents([btc!])[0]!, 60_000)).not.toContain('closing-price');
   });
 });
 

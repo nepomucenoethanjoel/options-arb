@@ -63,7 +63,12 @@ function Row({ r, now, ended, cash, onSelect }: { cash: number | null; r: Lastin
       <td className="num pos-val">{usd(r.peakHonestUsdc, 0)}</td>
       <td className="num"><Per1000 fit={runFit(r, 1000, ended != null)} /></td>
       {cash != null && <td className="num"><CashFitValue fit={runFit(r, cash, ended != null)} /></td>}
-      <td className="num">{r.netPerContractUsdc != null ? usd(r.netPerContractUsdc, 2) : '–'} × {fmtSize(r.size)}</td>
+      <td className="num">
+        {r.netPerContractUsdc != null ? usd(r.netPerContractUsdc, 2) : '–'} × {fmtSize(r.size)}
+        {r.closingRiskUsdc != null && r.closingRiskUsdc >= 0.005 && (
+          <span className={r.netPerContractUsdc != null && r.closingRiskUsdc > r.netPerContractUsdc ? 'neg-val small' : 'muted small'} title="Closing-price risk per contract: the two venues take their closing price differently, so at expiry the legs can pay about this much apart, either way"> ±{usd(r.closingRiskUsdc, 2)}</span>
+        )}
+      </td>
       <td className="num" title="Runs on this route that lasted, in the last 24 h (this one included)">{r.recurrence ? (r.recurrence > 1 ? `↻ ${r.recurrence}` : '1') : '–'}</td>
     </tr>
   );
