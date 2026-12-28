@@ -193,6 +193,7 @@ export interface LastingRunView {
   netPerContractUsdc: number | null;
   size: number | null;
   capitalPerContractUsdc?: number | null;
+  closingRiskUsdc?: number | null;
   orderFeesUsdc?: number;
   peakSize?: number | null;
   peakCapitalPerContractUsdc?: number | null;
@@ -269,6 +270,8 @@ export function useLiveOverview(underlying: string): { data: OverviewResponse | 
   const connectedRef = useRef(false);
   const underlyingRef = useRef(underlying);
   underlyingRef.current = underlying;
+  const servedRef = useRef<string | null>(null);
+  servedRef.current = data?.underlying ?? null;
 
   // One WS connection for the session; re-subscribe when the underlying changes.
   useEffect(() => {
@@ -331,7 +334,8 @@ export function useLiveOverview(underlying: string): { data: OverviewResponse | 
         // server not up yet
       }
     };
-    void tick(false);
+    // The first load asks for '' and the page then subscribes to what the server served: already on screen.
+    if (!underlying || servedRef.current !== underlying) void tick(false);
     const poll = setInterval(() => void tick(true), 10_000);
     return () => {
       live = false;

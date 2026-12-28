@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { honestClipSize, honestTotalNetUsdc, VENUE_ORDER, VENUE_SPECS, type MatchRowLite, type Signal, type Venue } from '@options-arb/shared';
 import { useLiveOverview } from './api';
 import { Header } from './components/Header';
@@ -35,9 +35,14 @@ export default function App() {
   const positions = usePositionMonitor();
 
   // The hook fetches/subscribes to ONE underlying ('' → the server picks the
-  // first configured); it ships only that underlying's rows/signals plus the
+  // best clip's, else the first configured); it ships only that underlying's rows/signals plus the
   // global KPI digest (header, KPI strip, top clips).
   const { data, connected } = useLiveOverview(underlying);
+  // Keep the underlying the first load opened on: '' has no live subscription, and would jump with the best clip.
+  const served = data?.underlying ?? null;
+  useEffect(() => {
+    if (!underlying && served) setUnderlying(served);
+  }, [underlying, served]);
   const venueFilter = useVenueFilter();
   const { hidden } = venueFilter;
   const liveVenues = useMemo(() => VENUE_ORDER.filter((v) => data?.health?.venues[v]), [data]);
@@ -45,7 +50,7 @@ export default function App() {
   const underlyings = useMemo(() => [...new Set(data?.config?.underlyings ?? [])], [data]);
 
   // Default to the subscription the server actually served (it normalizes
-  // '' to the first configured underlying) so the dropdown never disagrees
+  // '' to one of them) so the dropdown never disagrees
   // with the data in the table.
   const effectiveUnderlying = underlying || data?.underlying || underlyings[0] || '';
 

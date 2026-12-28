@@ -75,6 +75,11 @@ h1 .x { color: var(--muted); }
 .kpi .v.total { font-size: 26px; font-family: 'Cascadia Code', monospace; }
 .kpi .sub { color: var(--muted); font-size: 11.5px; }
 .kpi-strip .tabs { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+/* Narrow windows and phones: the tabs take their own rows instead of running off the screen. */
+@media (max-width: 1240px) {
+  .kpi-strip { flex-wrap: wrap; }
+  .kpi-strip .tabs { margin-left: 0; width: 100%; flex-wrap: wrap; }
+}
 
 /* ── Top clips ──────────────────────────────────────── */
 .clip-card {
