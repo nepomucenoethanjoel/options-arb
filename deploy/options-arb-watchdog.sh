@@ -1,7 +1,7 @@
 #!/bin/bash
 # options-arb health watchdog — run from cron every 5 min
 # (deploy/options-arb-watchdog.cron). Checks the local health endpoint:
-#   - unreachable  → restart the service, alert
+#   - unreachable twice, 15 s apart → restart the service, alert
 #   - degraded (server rollup: venue not ok, cycle stale, realtime stream
 #     not live >2min, frozen market file) → alert; still degraded on the
 #     NEXT run → restart once per episode (stopgap for wedged state)
@@ -29,7 +29,10 @@ notify() {
 
 status=ok
 detail=""
-out=$(curl -fsS --max-time 10 http://127.0.0.1:8799/api/health 2>/dev/null) || {
+# A busy spell can hold one answer past 10 s: ask again before calling it down
+# (2026-12-28 15:05 UTC: one missed answer restarted a working app).
+health() { curl -fsS --max-time 10 http://127.0.0.1:8799/api/health 2>/dev/null; }
+out=$(health) || { sleep 15; out=$(health); } || {
   status=down
   detail="health endpoint unreachable"
 }
