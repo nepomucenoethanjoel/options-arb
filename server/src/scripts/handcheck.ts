@@ -368,7 +368,7 @@ async function main() {
     if (capacity != null && capacity < bookSize) size = capacity;
   }
   const total = size != null && size > 0 && netAfterCapital != null ? netAfterCapital * size - 0.1 - cfg.solanaFeeUsdc : null; // $0.10 Derive order fee + one Solana tx
-  const apy = netAfterCapital / collateral / tau * 100;
+  const apy = netAfterCapital / capitalBase / tau * 100;
   const basis = Math.abs(delta) * spot * deriveIv * Math.sqrt(0.5 / (365 * 24));
   // Cross-check: reprice at the CYCLE's olive vol (row.legs.olive.quote.iv) so the
   // only residual is Derive-mark drift between the cycle and this fetch.
