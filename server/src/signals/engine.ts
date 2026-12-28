@@ -7,6 +7,7 @@ import {
   NON_EXECUTABLE_FLAGS,
   VENUE_ORDER,
   VENUE_SPECS,
+  isHeadlineProfitable,
   settlementWindowHours,
   yearsBetween,
   type MatchRow,
@@ -100,8 +101,8 @@ const isAmm = (venue: Venue) => VENUE_SPECS[venue].quoteKind === 'amm_synthetic'
  * (maker bid > book ask, or book bid > maker ask) is a candidate even when the
  * mark IVs point the other way — a maker venue's IV is its oracle (Hypercall:
  * Deribit's), not the vol implied by the maker's own quote (row 84). Those
- * pairs carry `iv_inverted` and are never the row's signal (a two-venue row
- * always has a vol-consistent direction). Up to two net-positive single-maker
+ * pairs carry `iv_inverted` and become the row's signal only when they are
+ * headline-profitable and beat every vol-consistent one (row 84). Up to two net-positive single-maker
  * pairs beyond the top three alternatives (iv_inverted ones, and ones ranked
  * last for a book flag) always ride along: the maker-quote alert lane reads
  * them there. Every other route netting > 0 goes in the server-only `moreRoutes`
@@ -174,6 +175,15 @@ function signalForRow(
   }
   if (candidates.length === 0) return null;
   candidates.sort(comparePairs);
+  // The price decides, not the mark IVs: an inverted route that pays more than the best vol-consistent one is the
+  // row's trade. Left as an alternative it was missing from the profit table, the KPI and the stored history.
+  const top = inverted.filter(isHeadlineProfitable).sort(comparePairs)[0];
+  if (top && comparePairs(top, candidates[0]!) < 0) {
+    // Displacing a profitable threshold opportunity must not drop the contract from the digest.
+    if (candidates[0]!.isOpportunity && candidates[0]!.isProfitable) top.isOpportunity = true;
+    inverted.splice(inverted.indexOf(top), 1);
+    candidates.unshift(top);
+  }
   const [best, ...rest] = candidates;
   const makerExtras = [...rest.slice(3), ...inverted]
     .filter((c) => c.flags.includes(MAKER_FLAG) && (c.netAfterCapitalUsdc ?? 0) > 0)
@@ -234,6 +244,7 @@ function toAlternative(s: Signal): PairAlternative {
     honestTotalNetUsdc: honestTotalNetUsdc(s),
     capitalUsdc: s.capitalUsdc ?? null,
     roiApyPct: s.roiApyPct,
+    settlementBasisUsdc: s.settlementBasisUsdc,
     flags: s.flags,
   };
 }
@@ -604,7 +615,7 @@ function evaluatePair(
     crossCheckDeviationUsdc: round(crossCheckDeviationUsdc, 4),
     bookVsMarkUsdc: round(bookVsMarkUsdc, 4),
     score: round(score, 2) ?? 0,
-    isOpportunity: executable && Math.abs(spreadVols) >= cfg.ivSpreadThresholdVols,
+    isOpportunity: executable && spreadVols >= cfg.ivSpreadThresholdVols, // ≥ 0 but for iv_inverted pairs
     isProfitable: netAfterCapitalUsdc != null && netAfterCapitalUsdc > 0,
     buyVenue: buy,
     sellVenue: sell,

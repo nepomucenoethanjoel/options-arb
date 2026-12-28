@@ -391,6 +391,8 @@ export interface PairAlternative {
   /** Capital the pair ties up per contract (see Signal.capitalUsdc). */
   capitalUsdc?: number | null;
   roiApyPct?: number | null;
+  /** See Signal.settlementBasisUsdc. */
+  settlementBasisUsdc?: number | null;
   flags: string[];
 }
 
@@ -401,7 +403,7 @@ export interface Signal {
   expiryTs: number;
   strike: number;
   kind: OptionKind;
-  /** Sell-venue IV − buy-venue IV, in vol points (3.5 = 3.5%); ≥ 0. */
+  /** Sell-venue IV − buy-venue IV, in vol points (3.5 = 3.5%); ≥ 0 except on `iv_inverted` pairs. */
   ivSpreadVols: number | null;
   /** Relative spread vs the sell venue's IV, in bps. */
   ivSpreadBps: number | null;
@@ -473,7 +475,7 @@ export interface Signal {
   buyVenue: Venue | null;
   /** Venue you sell on (hit its bid). `direction_limited` when users can't short there. */
   sellVenue: Venue | null;
-  /** Runner-up vol-consistent venue pairs for this contract, best first. */
+  /** Runner-up venue pairs for this contract, best first. */
   alternatives?: PairAlternative[];
   /** Server-only (row 111): every other route netting > 0 that `alternatives` leaves out, for the gap
    *  history, the lasting-gap lane and the size top-up. The scheduler strips it before the payload. */

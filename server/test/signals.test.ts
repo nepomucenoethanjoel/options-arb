@@ -963,16 +963,40 @@ describe('computeSignals — single-maker quotes that cross a book against the m
     legs: Object.fromEntries(Object.entries(legs).map(([v, q]) => [v, { venue: v as 'derive', instrumentId: q!.instrumentId, quote: q! }])),
   });
 
-  it('admits buy-the-book / sell-the-maker on price alone, flagged iv_inverted, as an alternative', () => {
+  it('buy-the-book / sell-the-maker, profitable on price alone, is the row\'s signal over a losing vol-consistent pair (row 84)', () => {
     const [s] = computeSignals([legsRow({ derive: deriveQuote(), hypercall: maker() })], cfgM, NOW);
-    expect([s.buyVenue, s.sellVenue]).toEqual(['hypercall', 'derive']); // the vol-consistent pair stays the signal
-    const inv = s.alternatives?.find((a) => a.buyVenue === 'derive' && a.sellVenue === 'hypercall');
-    expect(inv).toBeDefined();
-    expect(inv!.flags).toEqual(expect.arrayContaining(['iv_inverted', 'single_maker']));
-    expect(inv!.entryPriceUsdc).toBe(81);
-    expect(inv!.exitPriceUsdc).toBe(130);
-    expect(inv!.ivSpreadVols).toBeCloseTo(-10, 5);
-    expect(inv!.netAfterCapitalUsdc!).toBeGreaterThan(0);
+    expect([s.buyVenue, s.sellVenue]).toEqual(['derive', 'hypercall']);
+    expect(s.flags).toEqual(expect.arrayContaining(['iv_inverted', 'single_maker']));
+    expect(s.entryPriceUsdc).toBe(81);
+    expect(s.exitPriceUsdc).toBe(130);
+    expect(s.ivSpreadVols).toBeCloseTo(-10, 5);
+    expect(s.netAfterCapitalUsdc!).toBeGreaterThan(0);
+    expect(isHeadlineProfitable(s)).toBe(true);
+    // Its vol spread is negative: profitable, but not a vol-threshold opportunity.
+    expect(s.isOpportunity).toBe(false);
+    // The displaced losing direction stays visible, once.
+    const pairs = s.alternatives!.map((a) => `${a.buyVenue}>${a.sellVenue}`);
+    expect(pairs).toEqual(['hypercall>derive']);
+    expect(s.alternatives![0]!.netAfterCapitalUsdc!).toBeLessThan(0);
+  });
+
+  it('an inverted route that cannot headline (a thin maker bid) stays an alternative', () => {
+    const [s] = computeSignals([legsRow({ derive: deriveQuote(), hypercall: maker({ bidSize: 0.01 }) })], cfgM, NOW);
+    expect([s.buyVenue, s.sellVenue]).toEqual(['hypercall', 'derive']);
+    expect(s.alternatives?.some((a) => a.sellVenue === 'hypercall' && a.flags.includes('iv_inverted'))).toBe(true);
+  });
+
+  it('takes over from a profitable vol-consistent pair only when it pays more, and keeps its opportunity mark', () => {
+    // Coincall (ask 20) → Deribit (bid 75) is vol-consistent and profitable; the maker's bid decides which route pays more.
+    const coincall = { ...deriveQuote(), venue: 'coincall' as const, instrumentId: 'c', bid: 15, ask: 20, mark: 18, iv: 0.65 };
+    const deribit = { ...deriveQuote(), venue: 'deribit' as const, instrumentId: 'd', bid: 75, ask: 78, mark: 77, iv: 0.7 };
+    const less = computeSignals([legsRow({ hypercall: maker({ bid: 60, bidSize: 100 }), coincall, deribit })], cfgM, NOW)[0]!;
+    expect([less.buyVenue, less.sellVenue]).toEqual(['coincall', 'deribit']);
+    expect(less.isOpportunity).toBe(true);
+    const more = computeSignals([legsRow({ hypercall: maker({ bid: 130, bidSize: 100 }), coincall, deribit })], cfgM, NOW)[0]!;
+    expect([more.buyVenue, more.sellVenue]).toEqual(['coincall', 'hypercall']);
+    expect(more.flags).toContain('iv_inverted');
+    expect(more.isOpportunity).toBe(true); // the digest still sees the contract
   });
 
   it('needs a single-maker leg and an actual price cross', () => {
@@ -995,9 +1019,9 @@ describe('computeSignals — single-maker quotes that cross a book against the m
     const all = [s, ...(s.alternatives ?? [])];
     const makerPairs = all.filter((a) => a.sellVenue === 'hypercall');
     expect(s.alternatives).toHaveLength(5); // top 3 + 2 maker extras
-    expect(makerPairs).toHaveLength(2);
+    expect(makerPairs).toHaveLength(3); // the best is the signal, the other two its maker extras
     expect(makerPairs.every((a) => a.flags.includes('iv_inverted') && (a.netAfterCapitalUsdc ?? 0) > 0)).toBe(true);
-    // Best two by total: buying the cheapest asks (coincall 76, deribit 78), not Derive's 81.
-    expect(makerPairs.map((a) => a.buyVenue).sort()).toEqual(['coincall', 'deribit']);
+    // By total: the cheapest ask first (coincall 76, deribit 78, Derive 81).
+    expect(makerPairs.map((a) => a.buyVenue)).toEqual(['coincall', 'deribit', 'derive']);
   });
 });
